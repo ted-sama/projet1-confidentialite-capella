@@ -1,0 +1,74 @@
+# Projet 1 : confidentialité des modèles Capella (parser XML)
+
+Binôme : Teddy Nsoki (modèle, parser) et Ilias (sécurité, état de l'art).
+Encadrant : Michel Bourdellès, cours d'initiation à la recherche, ESIEE-IT ING5.
+
+L'outil compare deux itérations d'un modèle Capella réparties sur deux enclaves. Il signale ce qu'il faut reporter du niveau n vers le niveau n+1, les annotations de sécurité devenues orphelines et les fuites d'information vers le niveau n.
+
+## Contenu du dossier
+
+| Dossier | Contenu |
+|---|---|
+| `cours/` | CM1 (contexte, métamodèles), CM2 (sujet du projet, slides 22 à 34), CM3 (les 4 livrables attendus) |
+| `fichiers_test/` | Les 3 modèles SmokeDetector fournis par le prof |
+| `fichiers_test/custom/` | Nos 13 fichiers de test, générés par `code/generate_custom_tests.py` |
+| `code/` | Le parser (`capella_diff.py`), les tests, la démo, le générateur de Gantt |
+| `article/` | L'article au format LNCS, à importer dans Overleaf (voir `article/README.md`) |
+| `gestion_projet/` | Gantt (Excalidraw et PNG), planning, mail de validation de la spec |
+| `notes/` | Photo du tableau |
+
+Spécification (document partagé) : https://claude.ai/artifact/YXVjU32ipV3Ct544wdBsse
+
+## Lancer le démonstrateur
+
+Il faut Python 3.9 ou plus récent. Il n'y a aucune dépendance à installer.
+
+```bash
+bash code/demo.sh                 # démo commentée en 4 étapes (pour la soutenance)
+python3 code/run_tests.py         # les 14 scénarios, résultat attendu : 14/14
+python3 code/capella_diff.py <ancien> <nouveau> [--json rapport.json]
+```
+
+Le code retour vaut 0 si les deux modèles sont cohérents et 1 en cas d'incohérence ou de fuite.
+
+## Convention de niveau
+
+Un élément ou un attribut placé dans l'espace de noms `http://esiee-it.fr/recherche/secu/1.0` (préfixe `secu:`) est de niveau n+1. Tout le reste est de niveau n.
+
+- `secu:SecurityIncident` vise un scénario par l'attribut `occursAs="#id"`.
+- `secu:Asset` vise un élément de niveau n par l'attribut `considers="#id"`.
+- `secu:assetConfidential="true"` se pose directement sur un élément de niveau n.
+- Les annotations sont rangées dans un `secu:SecurityPkg`.
+
+## Règles de détection
+
+| Règle | Ce qu'elle repère | Bloquante |
+|---|---|---|
+| R1 | élément de niveau n ajouté, à reporter en n+1 | non |
+| R2 | élément de niveau n supprimé | non |
+| R3 | élément renommé, déplacé, retypé ou dont les références changent | non |
+| R4 | annotation n+1 dont toutes les cibles existent encore | non |
+| R5 | annotation n+1 qui vise un élément supprimé | oui |
+| R6 | élément marqué confidentiel qui a été supprimé | oui |
+| R7 | référence vers un identifiant qui n'existe pas | oui |
+| R8 | information n+1 trouvée dans un fichier de niveau n (fuite) | oui |
+
+## Fichiers de test perso
+
+| Fichier | Différence avec la base |
+|---|---|
+| `mini_v1_n.xml` | mini-modèle de la slide 29 : objectif, 2 scénarios, 2 fonctions, 1 échange, 1 donnée |
+| `mini_v1_n1_secu.xml` | le même, avec 2 incidents de sécurité et la donnée `d1` marquée confidentielle |
+| `mini_v2_n_ajout.xml` | un échange et une donnée en plus |
+| `mini_v2_n_suppr_scenario.xml` | le scénario `sc2` (visé par l'incident `fe2`) supprimé |
+| `mini_v2_n_suppr_donnee_confidentielle.xml` | l'échange `ie1` et la donnée confidentielle `d1` supprimés |
+| `mini_v2_n_renomme.xml` | la donnée `d1` renommée |
+| `mini_v2_n_ref_cassee.xml` | `ie1` pointe vers `#d9`, qui n'existe pas |
+| `mini_v2_n_fuite.xml` | contient un incident de sécurité alors que c'est un fichier de niveau n |
+| `SmokeDetector_M1_secu.capella` | M1 enrichi au niveau n+1 : incidents sur FC1 et FC2, actif sur Light Alert, Smoke Alert confidentiel |
+| `SmokeDetector_M1_renomme.capella` | deux renommages |
+| `SmokeDetector_M1_suppr_echange.capella` | l'échange Light Alert supprimé à la main, sans nettoyer les liens |
+| `SmokeDetector_M1_mixte.capella` | Detect CO ajoutée, FunctionalChain 1 supprimée, SwichOn renommée en SwitchOn |
+| `SmokeDetector_M1_fuite.capella` | M1 qui contient les annotations de sécurité |
+
+Les fichiers `Projet_ModelChecking_PropertyComputation.pdf` et `fichier_f_ref.xml` (UPPAAL) appartiennent à un autre sujet (intégrité, model checking) et ne sont pas utilisés ici.

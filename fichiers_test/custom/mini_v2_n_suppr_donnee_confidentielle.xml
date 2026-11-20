@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mini:Model xmlns:mini="http://esiee-it.fr/recherche/mini/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:secu="http://esiee-it.fr/recherche/secu/1.0" id="model" name="Mini SmokeDetector">
+  <ownedElements xsi:type="mini:OperationalObjective" id="os1" name="Protéger les occupants" describedBy="#sc1 #sc2"/>
+  <ownedElements xsi:type="mini:Scenario" id="sc1" name="Détection fumée" involves="#af1"/>
+  <ownedElements xsi:type="mini:Scenario" id="sc2" name="Alerte occupants" involves="#af2"/>
+  <ownedElements xsi:type="mini:ActivityFunction" id="af1" name="Capter fumée"/>
+  <ownedElements xsi:type="mini:ActivityFunction" id="af2" name="Émettre alarme"/>
+</mini:Model>

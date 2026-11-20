@@ -1,0 +1,231 @@
+% Projet 1 - Initiation à la recherche, ESIEE-IT ING5
+% À importer dans Overleaf avec le template "Springer LNCS" (llncs.cls et splncs04.bst sont fournis par le template).
+\documentclass[runningheads]{llncs}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[french]{babel}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit}
+\usepackage{url}
+\usepackage{hyperref}
+
+\lstset{basicstyle=\ttfamily\footnotesize, columns=fullflexible, breaklines=true,
+        showstringspaces=false, frame=single, rulecolor=\color{gray!50}, xleftmargin=4pt, xrightmargin=4pt}
+
+\begin{document}
+
+\title{Cohérence et confidentialité de modèles Capella\\entre enclaves de sécurité}
+\titlerunning{Cohérence et confidentialité de modèles Capella}
+
+% TODO : compléter le nom de famille d'Ilias
+\author{Teddy Nsoki \and Ilias NOM}
+\authorrunning{T. Nsoki et I. NOM}
+\institute{ESIEE-IT, Pontoise, France\\
+Initiation à la recherche, encadrant : Michel Bourdellès}
+
+\maketitle
+
+\begin{abstract}
+Dans les projets industriels sensibles, un même modèle système est partagé par des équipes qui n'ont pas le même niveau d'habilitation. L'analyse de sécurité ajoute au modèle des informations confidentielles que l'équipe de conception ne doit pas voir. Comme la conception avance par itérations, chaque nouvelle version produite au niveau non classifié doit être reportée au niveau confidentiel sans perdre les annotations de sécurité déjà faites. Nous proposons un outil qui compare deux itérations d'un modèle Capella au format XMI, classe chaque écart selon huit règles, signale les annotations devenues orphelines et détecte toute fuite d'information vers le niveau inférieur. Sur le modèle SmokeDetector fourni et sur un jeu de treize fichiers construits pour l'occasion, les quatorze scénarios de test donnent le résultat attendu, en une vingtaine de millisecondes par comparaison.
+
+\keywords{MBSE \and Capella \and Confidentialité \and Bell-LaPadula \and Différence de modèles \and XMI}
+\end{abstract}
+
+% =====================================================================
+\section{Besoin initial et problématique}
+\label{sec:intro}
+
+L'ingénierie système passe progressivement d'une démarche fondée sur les documents à une démarche fondée sur les modèles (MBSE). Le gain est connu : un seul modèle partagé par le chef de projet, les architectes, les ingénieurs système et les experts sécurité, au lieu de dizaines de documents à resynchroniser. La méthode Arcadia et son outil Capella~\cite{voirin2017} en sont un exemple répandu dans l'industrie européenne, et des programmes comme Galileo seconde génération ont engagé ce passage à l'échelle d'un système complet~\cite{morlet2022}.
+
+Ce modèle unique pose un problème dès que certaines informations sont classifiées. L'analyse de risque produit des incidents de sécurité, identifie des actifs confidentiels et les rattache aux éléments du modèle. Ces annotations ne doivent pas être visibles par toutes les personnes qui travaillent sur la conception. Une solution consiste à séparer les acteurs en \emph{enclaves} de niveaux de confidentialité différents et à appliquer entre elles les règles de Bell et LaPadula~\cite{bell1973,bourdelles2024} : un sujet ne lit pas au-dessus de son niveau (\emph{no read up}) et n'écrit pas en dessous (\emph{no write down}). Dans le cas à deux niveaux qui nous intéresse :
+\begin{itemize}
+  \item l'enclave de niveau $n$ conçoit le modèle fonctionnel et le modifie librement ;
+  \item l'enclave de niveau $n+1$ reçoit ce modèle en lecture seule et l'enrichit d'annotations de sécurité ;
+  \item les modèles ne circulent que de $n$ vers $n+1$.
+\end{itemize}
+
+La difficulté vient du caractère itératif de la conception. L'équipe de niveau $n$ livre une version $i+1$ du modèle alors que l'équipe de niveau $n+1$ a déjà annoté la version $i$. Deux questions se posent alors :
+\begin{enumerate}
+  \item comment reporter automatiquement les évolutions du niveau $n$ dans le modèle de niveau $n+1$ ?
+  \item comment détecter les incohérences entre deux itérations, en particulier une annotation de sécurité qui vise un élément supprimé ?
+\end{enumerate}
+
+La solution doit aussi respecter les critères d'évaluation posés pour ce sujet~\cite{capelladays2024} : confidentialité, intégrité et cohérence, absence de fuite, pas d'étiquetage manuel, compatibilité avec un cycle itératif, généricité et intégration aux outils de modélisation existants.
+
+% =====================================================================
+\section{État de l'art et limites}
+\label{sec:etat-art}
+
+\subsection{Modèles de contrôle d'accès multiniveaux}
+
+Le modèle de Bell et LaPadula~\cite{bell1973} formalise la confidentialité dans un système où sujets et objets portent un niveau de classification. Il impose deux propriétés : la propriété simple (pas de lecture d'un objet plus classifié que le sujet) et la propriété étoile (pas d'écriture vers un objet moins classifié). Biba~\cite{biba1977} propose le dual pour l'intégrité : un sujet ne lit pas en dessous de son niveau d'intégrité et n'écrit pas au-dessus. Ces deux modèles décrivent des règles d'accès entre sujets et objets. Ils ne disent rien de la manière de maintenir la cohérence d'un artefact qui existe en deux versions, l'une enrichie de l'autre, et qui évolue des deux côtés.
+
+\subsection{La sécurité dans les langages de modélisation}
+
+Plusieurs travaux ajoutent des concepts de sécurité aux langages de modélisation. UMLsec~\cite{jurjens2002} étend UML par des stéréotypes qui expriment des exigences de sécurité (secret, intégrité, accès sécurisé) et permettent de vérifier un modèle par rapport à elles. SecureUML~\cite{lodderstedt2002} modélise des politiques de contrôle d'accès à base de rôles et génère l'infrastructure qui les applique. Greenhouse et al.~\cite{greenhouse2021} représentent les attributs de Bell-LaPadula dans des modèles AADL et en tirent des règles de validation automatique. Kramer et al.~\cite{kramer2017} analysent la confidentialité d'architectures à base de composants pour repérer les flux d'information qui fuient.
+
+Plus proche de notre contexte, la méthode MBCA de Naouar et al.~\cite{naouar2021} intègre l'analyse de risque cyber à l'ingénierie des exigences fondée sur les modèles. Elle aligne les concepts de l'analyse de risque (menace, vulnérabilité, actif, incident) sur ceux du modèle système (objectif opérationnel, scénario, fonction, échange, donnée) et étend le langage de modélisation pour les représenter. Notre convention de marquage reprend un sous-ensemble de ce métamodèle.
+
+Dans tous ces travaux, les informations de sécurité sont rangées dans le même modèle que la conception et toute personne qui ouvre le modèle les voit. Ces approches servent à décrire et à vérifier la sécurité. Aucune ne traite la séparation du modèle entre des équipes de niveaux différents.
+
+\subsection{Confidentialité dans la conception collaborative}
+
+Bourdellès et al.~\cite{bourdelles2024,capelladays2024} traitent directement ce besoin pour Capella. Ils proposent de séparer les acteurs en enclaves avec contrôle d'accès, d'appliquer Bell-LaPadula entre elles et de transférer les modèles du niveau $n$ vers le niveau $n+1$, où ils sont enrichis. Leur proposition soulève explicitement deux problèmes de mise en œuvre : le report automatique des modifications d'une itération à l'autre, et la détection des incohérences entre deux itérations. Ce sont les deux questions auxquelles notre outil répond.
+
+Bergemann~\cite{bergemann2023} étudie la détection d'incohérences entre plusieurs modèles détenus par des parties qui ne veulent pas tout se montrer, et Bergemann et al.~\cite{bergemann2025} formalisent la manière d'évaluer si un système de vérification de cohérence laisse fuir de l'information. Ces travaux portent sur des modèles distincts avec des informations qui se recouvrent. Notre cas est différent : un seul modèle existe en deux versions emboîtées, la version $n+1$ contenant la version $n$.
+
+\subsection{Différence de modèles}
+
+Comparer deux versions d'un modèle est un problème bien étudié. EMF Compare~\cite{brun2008} calcule les différences entre deux modèles EMF, ce qui couvre les fichiers Capella. Kolovos et al.~\cite{kolovos2009} classent les approches d'appariement des éléments : par identifiant statique, par signature, par similarité ou selon des règles propres au langage. Les identifiants UUID de Capella permettent l'appariement le plus simple et le plus fiable, par identifiant statique.
+
+Ces outils sont génériques. Ils ne connaissent pas les niveaux de confidentialité : ils signalent une différence sans savoir si elle est attendue (une annotation de sécurité absente du fichier de niveau $n$ est normale) ou si elle révèle une fuite (la même annotation présente dans ce fichier est une violation). Ils ne savent pas non plus reconstruire la version de niveau $n+1$ de l'itération suivante.
+
+\subsection{Positionnement}
+
+Aucun des travaux cités ne fournit, à notre connaissance, un outil qui compare deux itérations d'un modèle réparties sur deux enclaves, distingue les écarts normaux des incohérences et des fuites, puis reconstruit la version enrichie suivante. Nous réutilisons l'appariement par identifiant~\cite{kolovos2009}, le cadre d'enclaves de Bourdellès et al.~\cite{bourdelles2024} et un sous-ensemble du métamodèle MBCA~\cite{naouar2021}, et nous ajoutons des règles de comparaison qui tiennent compte du niveau de chaque élément.
+
+% =====================================================================
+\section{Solution proposée}
+\label{sec:solution}
+
+\subsection{Métamodèle et marquage du niveau $n+1$}
+
+Le niveau $n$ reprend cinq concepts du métamodèle MBCA : objectif opérationnel, scénario, activité ou fonction, interaction ou échange, et donnée. Dans Capella, nous les faisons correspondre respectivement aux capacités opérationnelles, aux chaînes fonctionnelles (\texttt{FunctionalChain}), aux fonctions des différentes couches, aux échanges fonctionnels (\texttt{FunctionalExchange}) et aux éléments d'information. Le niveau $n+1$ ajoute deux extensions : l'incident de sécurité, relié à un scénario, et l'attribut booléen \texttt{AssetConfidential} sur une donnée.
+
+Pour éviter tout étiquetage manuel, le niveau se déduit d'un espace de noms XML. Tout élément ou attribut placé dans l'espace \texttt{secu:} est de niveau $n+1$, tout le reste est de niveau $n$ (Listing~\ref{lst:secu}).
+
+\begin{lstlisting}[language=XML, caption={Annotations de niveau $n+1$ ajoutées au modèle SmokeDetector.}, label={lst:secu}]
+<secu:SecurityPkg id="secu-pkg" name="Security Analysis">
+  <secu:SecurityIncident id="secu-inc-1" name="Alerte lumineuse falsifiee"
+      occursAs="#8b19b471-aee9-4e1a-89e1-2084105e1a4e"/>
+</secu:SecurityPkg>
+<ownedFunctionalExchanges id="1ab3f763-..." name="Smoke Alert"
+    secu:assetConfidential="true" .../>
+\end{lstlisting}
+
+\subsection{Règles de comparaison}
+
+Soit $A$ le modèle de l'itération $i$ enrichi au niveau $n+1$, $B$ le modèle de l'itération $i+1$ produit au niveau $n$, et $A_n$, $B_n$ leurs éléments de niveau $n$. Les éléments sont appariés par leur identifiant. Le tableau~\ref{tab:regles} donne les huit règles qui classent chaque écart. Les quatre dernières sont bloquantes.
+
+\begin{table}[t]
+\centering
+\caption{Règles de comparaison entre $A$ (itération $i$, niveau $n+1$) et $B$ (itération $i+1$, niveau $n$).}
+\label{tab:regles}
+\small
+\begin{tabularx}{\textwidth}{@{}l X l@{}}
+\toprule
+Règle & Condition & Classement \\
+\midrule
+R1 Ajout & identifiant présent dans $B_n$, absent de $A_n$ & à reporter \\
+R2 Suppression & identifiant présent dans $A_n$, absent de $B_n$ & suppression \\
+R3 Modification & même identifiant, nom, type, parent ou références différents & modification \\
+R4 Conservable & annotation $n+1$ de $A$ dont toutes les cibles existent dans $B$ & conservable \\
+R5 Orpheline & annotation $n+1$ de $A$ dont une cible a disparu de $B$ & incohérence \\
+R6 Actif supprimé & élément de $A_n$ marqué confidentiel et absent de $B$ & incohérence \\
+R7 Référence pendante & référence de $B$ vers un identifiant absent de $B$ & incohérence \\
+R8 Fuite & $B$ contient un élément ou un attribut \texttt{secu:} & fuite \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+La règle R8 vérifie la propriété \emph{no write down} sur les fichiers eux-mêmes : un fichier destiné à l'enclave $n$ qui contient une information de niveau $n+1$ est rejeté, quelle que soit la façon dont elle y est arrivée.
+
+\subsection{Fusion automatique}
+
+La version de niveau $n+1$ de l'itération $i+1$ part de $B$ tel quel, ce qui reporte d'office les ajouts, suppressions et modifications du niveau $n$. L'outil y réinjecte ensuite les annotations conservables (R4) et les attributs \texttt{secu:} dont l'élément porteur existe encore. Les annotations orphelines (R5, R6) ne sont pas réinjectées : elles sont listées pour que l'expert sécurité décide de leur sort. La fusion est refusée si R7 ou R8 se déclenche. Le niveau $n$ reste ainsi la seule source de vérité pour la conception, et l'analyse de sécurité ne modifie jamais un élément de niveau $n$.
+
+% =====================================================================
+\section{Mise en œuvre et premiers résultats}
+\label{sec:resultats}
+
+\subsection{Démonstrateur}
+
+Le démonstrateur est écrit en Python, sans dépendance externe pour le moment. Il suit le découpage de la figure~\ref{fig:archi}. Le parseur parcourt l'arbre XMI, indexe chaque élément par son identifiant, relève ses références (attributs de la forme \texttt{\#id}) et déduit son niveau de l'espace de noms. Le comparateur applique ensuite les règles R1 à R8. La validation par schémas XSD et la fusion sont en cours de développement.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners=2pt, minimum height=8mm, align=center, font=\footnotesize, text width=17mm, inner sep=2pt},
+  io/.style={box, fill=gray!8, text width=24mm},
+  arr/.style={-{Stealth[length=2mm]}, semithick}]
+  \node[io] (a) {$A$ : itération $i$\\niveau $n+1$};
+  \node[io, below=4mm of a] (b) {$B$ : itération $i{+}1$\\niveau $n$};
+  \node[box, right=5mm of a, yshift=-6mm] (p) {Parseur\\index par id};
+  \node[box, right=3mm of p] (c) {Comparateur\\R1 à R8};
+  \node[box, right=3mm of c, dashed] (f) {Fusion\\(en cours)};
+  \node[io, right=4mm of f, yshift=6mm] (r) {Rapport};
+  \node[io, right=4mm of f, yshift=-6mm] (m) {$B$ enrichi};
+  \draw[arr] (a.east) -- (p);
+  \draw[arr] (b.east) -- (p);
+  \draw[arr] (p) -- (c);
+  \draw[arr] (c) -- (f);
+  \draw[arr] (c.north) |- (r.west);
+  \draw[arr] (f.east) -- (m.west);
+\end{tikzpicture}
+\caption{Architecture du démonstrateur. Les éléments en pointillés ne sont pas encore implémentés.}
+\label{fig:archi}
+\end{figure}
+
+\subsection{Jeu de test}
+
+Les fichiers fournis pour le projet contiennent le modèle SmokeDetector (452 éléments identifiés, Capella 7.0) et deux variantes : $M1'$ ajoute une fonction physique et son allocation, $M1''$ supprime une chaîne fonctionnelle avec ses liens de traçabilité. Ces trois fichiers sont tous de niveau $n$. Nous avons donc construit :
+\begin{itemize}
+  \item $M1_{secu}$, la version de niveau $n+1$ de $M1$, avec deux incidents de sécurité, un actif et un échange marqué confidentiel ;
+  \item quatre variantes de $M1$ (renommages, suppression manuelle d'un échange, modifications mêlées, fuite) ;
+  \item un mini-modèle de sept éléments qui reprend l'exemple du cours, avec sa version $n+1$ et six variantes.
+\end{itemize}
+Un script régénère ces fichiers à partir de $M1$, ce qui rend les expériences reproductibles.
+
+\subsection{Résultats}
+
+Le tableau~\ref{tab:resultats} donne le résultat des quatorze scénarios. Tous correspondent au résultat attendu. Le cas central est la comparaison de $M1_{secu}$ avec $M1''$ : l'outil relève les 16 suppressions et signale que l'incident \og Alerte lumineuse falsifiée \fg{} vise une chaîne fonctionnelle qui n'existe plus. Les deux autres annotations restent conservables. Une comparaison complète de SmokeDetector prend environ 20~ms (Python 3.13).
+
+\begin{table}[t]
+\centering
+\caption{Résultats des quatorze scénarios (ancien $\rightarrow$ nouveau). Colonnes : ajouts, suppressions, modifications, incohérences, fuites.}
+\label{tab:resultats}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabularx}{\textwidth}{@{}Xrrrrrl@{}}
+\toprule
+Scénario & Aj. & Sup. & Mod. & Inc. & Fui. & Règles \\
+\midrule
+mini : aucune évolution & 0 & 0 & 0 & 0 & 0 & R4 \\
+mini : ajout échange + donnée & 2 & 0 & 0 & 0 & 0 & R1 \\
+mini : scénario supprimé & 0 & 1 & 1 & 1 & 0 & R2, R3, R5 \\
+mini : donnée confidentielle supprimée & 0 & 2 & 1 & 1 & 0 & R2, R6 \\
+mini : renommage & 0 & 0 & 1 & 0 & 0 & R3 \\
+mini : référence cassée & 0 & 0 & 1 & 1 & 0 & R7 \\
+mini : fuite & 0 & 0 & 0 & 0 & 1 & R8 \\
+$M1_{secu} \rightarrow M1$ & 0 & 0 & 0 & 0 & 0 & R4 \\
+$M1_{secu} \rightarrow M1'$ & 2 & 0 & 0 & 0 & 0 & R1 \\
+$M1_{secu} \rightarrow M1''$ & 0 & 16 & 0 & 1 & 0 & R2, R5 \\
+$M1_{secu} \rightarrow$ renommages & 0 & 0 & 2 & 0 & 0 & R3 \\
+$M1_{secu} \rightarrow$ échange supprimé & 0 & 2 & 0 & 3 & 0 & R5, R7 \\
+$M1_{secu} \rightarrow$ mixte & 1 & 13 & 1 & 12 & 0 & R1 à R3, R5, R7 \\
+$M1 \rightarrow$ fuite & 0 & 0 & 0 & 0 & 5 & R8 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Limites}
+
+Tout repose sur la stabilité des identifiants. Un élément supprimé puis recréé dans Capella change d'identifiant : l'outil y voit une suppression suivie d'un ajout et déclare orpheline une annotation qui aurait pu être reportée. Un appariement secondaire par type, nom et parent, proposé à l'expert plutôt qu'appliqué d'office, est une piste. L'outil ne suit pas encore les modèles répartis sur plusieurs fichiers (fragments Capella) et ne traite que deux niveaux, même si la règle de marquage s'étend naturellement à un espace de noms par niveau.
+
+% =====================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+% TODO (phase 7) : à réécrire quand la fusion et la validation XSD seront terminées.
+Nous avons proposé une manière de comparer deux itérations d'un modèle Capella réparties sur deux enclaves de confidentialité. Le marquage par espace de noms évite l'étiquetage manuel, et huit règles distinguent les évolutions normales du niveau $n$, les annotations de sécurité devenues orphelines et les fuites vers le niveau inférieur. Le démonstrateur passe les quatorze scénarios de test. Les prochaines étapes sont la validation des fichiers par des schémas XSD propres à chaque niveau et la fusion automatique, qui produira la version enrichie de l'itération suivante.
+
+\bibliographystyle{splncs04}
+\bibliography{refs}
+
+\end{document}

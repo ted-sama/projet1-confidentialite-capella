@@ -1,0 +1,72 @@
+"""
+Campagne de tests : chaque scénario = (ancien, nouveau, résultat attendu).
+    python3 run_tests.py
+Sert aussi de tableau de résultats pour la partie "Mise en œuvre et résultats" de l'article.
+"""
+
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from capella_diff import parse_model, diff_models
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PROF = os.path.join(HERE, "..", "fichiers_test")
+CUSTOM = os.path.join(PROF, "custom")
+
+# (nom, ancien, nouveau, attendu) ; attendu = nb d'éléments par catégorie (None = on ne vérifie pas)
+SCENARIOS = [
+    # --- Mini-modèle (exemple simple, slide 29) ---
+    ("mini : aucune évolution", f"{CUSTOM}/mini_v1_n1_secu.xml", f"{CUSTOM}/mini_v1_n.xml",
+     dict(added=0, removed=0, modified=0, inconsistencies=0, leaks=0)),
+    ("mini : ajout échange + donnée", f"{CUSTOM}/mini_v1_n1_secu.xml", f"{CUSTOM}/mini_v2_n_ajout.xml",
+     dict(added=2, removed=0, inconsistencies=0, leaks=0)),
+    ("mini : scénario supprimé (visé par fe2)", f"{CUSTOM}/mini_v1_n1_secu.xml", f"{CUSTOM}/mini_v2_n_suppr_scenario.xml",
+     dict(removed=1, inconsistencies=1, leaks=0)),
+    ("mini : donnée confidentielle supprimée", f"{CUSTOM}/mini_v1_n1_secu.xml", f"{CUSTOM}/mini_v2_n_suppr_donnee_confidentielle.xml",
+     dict(removed=2, inconsistencies=1, leaks=0)),
+    ("mini : renommage", f"{CUSTOM}/mini_v1_n1_secu.xml", f"{CUSTOM}/mini_v2_n_renomme.xml",
+     dict(modified=1, inconsistencies=0, leaks=0)),
+    ("mini : référence cassée", f"{CUSTOM}/mini_v1_n1_secu.xml", f"{CUSTOM}/mini_v2_n_ref_cassee.xml",
+     dict(modified=1, inconsistencies=1, leaks=0)),
+    ("mini : fuite n+1 dans fichier n", f"{CUSTOM}/mini_v1_n1_secu.xml", f"{CUSTOM}/mini_v2_n_fuite.xml",
+     dict(leaks=1)),
+    # --- Fichiers du prof, comparés au M1 enrichi sécu ---
+    ("prof : M1_secu -> M1 (rien ne change)", f"{CUSTOM}/SmokeDetector_M1_secu.capella", f"{PROF}/SmokeDetector_M1.capella",
+     dict(added=0, removed=0, modified=0, inconsistencies=0, leaks=0)),
+    ("prof : M1_secu -> M1' (ajout fonction Test)", f"{CUSTOM}/SmokeDetector_M1_secu.capella", f"{PROF}/SmokeDetector_M1'.capella",
+     dict(added=2, removed=0, inconsistencies=0, leaks=0)),
+    ("prof : M1_secu -> M1'' (FunctionalChain 2 supprimée)", f"{CUSTOM}/SmokeDetector_M1_secu.capella", f"{PROF}/SmokeDetector_M1''.capella",
+     dict(added=0, removed=16, inconsistencies=1, leaks=0)),
+    # --- Variantes perso de SmokeDetector ---
+    ("custom : renommages", f"{CUSTOM}/SmokeDetector_M1_secu.capella", f"{CUSTOM}/SmokeDetector_M1_renomme.capella",
+     dict(modified=2, inconsistencies=0, leaks=0)),
+    ("custom : échange supprimé à la main", f"{CUSTOM}/SmokeDetector_M1_secu.capella", f"{CUSTOM}/SmokeDetector_M1_suppr_echange.capella",
+     dict(inconsistencies=None, leaks=0)),
+    ("custom : mixte (ajout + suppr + renommage)", f"{CUSTOM}/SmokeDetector_M1_secu.capella", f"{CUSTOM}/SmokeDetector_M1_mixte.capella",
+     dict(added=1, modified=1, inconsistencies=None, leaks=0)),
+    ("custom : fuite", f"{PROF}/SmokeDetector_M1.capella", f"{CUSTOM}/SmokeDetector_M1_fuite.capella",
+     dict(leaks=5)),   # 3 annotations + 1 SecurityPkg + 1 attribut assetConfidential
+]
+
+
+def main() -> int:
+    failures = 0
+    print(f"{'Scénario':52} {'+':>3} {'-':>3} {'~':>3} {'incoh':>5} {'fuite':>5}  statut")
+    for name, old, new, expected in SCENARIOS:
+        r = diff_models(parse_model(old), parse_model(new))
+        got = dict(added=len(r.added), removed=len(r.removed), modified=len(r.modified),
+                   inconsistencies=len(r.inconsistencies), leaks=len(r.leaks))
+        bad = [k for k, v in expected.items() if v is not None and got[k] != v]
+        if any(k == "inconsistencies" and v is None for k, v in expected.items()) and got["inconsistencies"] == 0:
+            bad.append("inconsistencies")   # None = on attend "au moins une"
+        failures += bool(bad)
+        status = "OK" if not bad else f"ÉCHEC {bad}"
+        print(f"{name:52} {got['added']:>3} {got['removed']:>3} {got['modified']:>3} "
+              f"{got['inconsistencies']:>5} {got['leaks']:>5}  {status}")
+    print(f"\n{len(SCENARIOS) - failures}/{len(SCENARIOS)} scénarios conformes")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
