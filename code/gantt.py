@@ -84,7 +84,7 @@ def build_excalidraw():
     els = []
     n = len(TASKS)
     total_w = LABEL_W + COL_W * len(WEEKS)
-    els.append(text(X0, 0, "Gantt — Projet 1 : confidentialité des modèles Capella", 28))
+    els.append(text(X0, 0, "Gantt du projet 1 : confidentialité des modèles Capella", 28))
     els.append(text(X0, 40, "Hypothèse : rendu semaine du 11/01, à caler sur les dates des cours", 16,
                     color="#868e96"))
     # en-têtes semaines
@@ -155,7 +155,7 @@ def build_png(path):
                 color="#e03131")
     for s in ["right", "bottom", "left"]:
         ax.spines[s].set_visible(False)
-    ax.set_title("Gantt — Projet 1 (hypothèse : rendu semaine du 11/01)", loc="left", pad=28)
+    ax.set_title("Gantt du projet 1 (hypothèse : rendu la semaine du 11/01)", loc="left", pad=28)
     handles = [FancyBboxPatch((0, 0), 1, 1, fc=c, ec="#495057") for c in COLORS.values()]
     ax.legend(handles, COLORS.keys(), loc="upper right", bbox_to_anchor=(1, 1.13), ncol=4,
               fontsize=8.5, frameon=False)
