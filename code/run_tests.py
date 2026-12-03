@@ -6,6 +6,7 @@ Sert aussi de tableau de résultats pour la partie "Mise en œuvre et résultats
 
 import os
 import sys
+import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from capella_diff import parse_model, diff_models
@@ -65,7 +66,9 @@ def main() -> int:
         print(f"{name:52} {got['added']:>3} {got['removed']:>3} {got['modified']:>3} "
               f"{got['inconsistencies']:>5} {got['leaks']:>5}  {status}")
     print(f"\n{len(SCENARIOS) - failures}/{len(SCENARIOS)} scénarios de comparaison conformes")
-    return 1 if (failures or run_xsd_tests()) else 0
+    xsd_failures = run_xsd_tests()
+    merge_failures = run_merge_tests()
+    return 1 if (failures or xsd_failures or merge_failures) else 0
 
 
 # Validation XSD : (fichier, niveau du schéma, valide attendu ?)
@@ -100,6 +103,56 @@ def run_xsd_tests() -> int:
         print(f"{os.path.basename(path):48} {level:>4} {word(expected):>9} {word(got):>9}  "
               f"{'OK' if got == expected else 'ÉCHEC'}")
     print(f"\n{len(XSD_CASES) - failures}/{len(XSD_CASES)} validations XSD conformes")
+    return failures
+
+
+# Fusion (phase 4) : (nom, A, B, attendu). attendu = None si la fusion doit être refusée (F6),
+# sinon (annotations réinjectées, attributs reposés, ids orphelins, éléments sans analyse sécu).
+MERGE_CASES = [
+    ("mini : aucune évolution", f"{CUSTOM}/mini_v1_n1_secu.xml", f"{CUSTOM}/mini_v1_n.xml", (2, 1, [], 0)),
+    ("mini : ajout", f"{CUSTOM}/mini_v1_n1_secu.xml", f"{CUSTOM}/mini_v2_n_ajout.xml", (2, 1, [], 2)),
+    ("mini : scénario supprimé", f"{CUSTOM}/mini_v1_n1_secu.xml", f"{CUSTOM}/mini_v2_n_suppr_scenario.xml", (1, 1, ["fe2"], 0)),
+    ("mini : donnée confidentielle supprimée", f"{CUSTOM}/mini_v1_n1_secu.xml",
+     f"{CUSTOM}/mini_v2_n_suppr_donnee_confidentielle.xml", (2, 0, ["d1"], 0)),
+    ("mini : référence cassée (R7)", f"{CUSTOM}/mini_v1_n1_secu.xml", f"{CUSTOM}/mini_v2_n_ref_cassee.xml", None),
+    ("mini : fuite (R8)", f"{CUSTOM}/mini_v1_n1_secu.xml", f"{CUSTOM}/mini_v2_n_fuite.xml", None),
+    ("prof : M1_secu + M1", f"{CUSTOM}/SmokeDetector_M1_secu.capella", f"{PROF}/SmokeDetector_M1.capella", (3, 1, [], 0)),
+    ("prof : M1_secu + M1'", f"{CUSTOM}/SmokeDetector_M1_secu.capella", f"{PROF}/SmokeDetector_M1'.capella", (3, 1, [], 2)),
+    ("prof : M1_secu + M1''", f"{CUSTOM}/SmokeDetector_M1_secu.capella", f"{PROF}/SmokeDetector_M1''.capella",
+     (2, 1, ["secu-inc-1"], 0)),
+    ("custom : M1_secu + renommages", f"{CUSTOM}/SmokeDetector_M1_secu.capella",
+     f"{CUSTOM}/SmokeDetector_M1_renomme.capella", (3, 1, [], 0)),
+    ("custom : M1_secu + mixte (R7)", f"{CUSTOM}/SmokeDetector_M1_secu.capella", f"{CUSTOM}/SmokeDetector_M1_mixte.capella", None),
+    ("custom : M1 + fuite (R8)", f"{PROF}/SmokeDetector_M1.capella", f"{CUSTOM}/SmokeDetector_M1_fuite.capella", None),
+]
+
+
+def run_merge_tests() -> int:
+    """Vérifie aussi la propriété diff(fusion(A, B), B) = 0 ajout, 0 suppression, 0 modification."""
+    try:
+        from merge import merge
+    except ImportError:
+        print("\nFusion non testée : lxml absent (pip install lxml)")
+        return 0
+    failures = 0
+    print(f"\n{'Fusion':42} {'réinj':>5} {'attr':>4} {'orph':>4} {'R1':>3} {'diff(F,B)':>9}  statut")
+    with tempfile.TemporaryDirectory() as tmp:
+        for i, (name, a, b, expected) in enumerate(MERGE_CASES):
+            out = os.path.join(tmp, f"fusion_{i}.xml")
+            res = merge(a, b, out, os.path.join(tmp, f"orphelins_{i}.json"))
+            if not res.ok:
+                good = expected is None
+                print(f"{name:42} {'refusée':>27}  {'OK' if good else 'ÉCHEC ' + res.refused[0][:40]}")
+                failures += not good
+                continue
+            got = (len(res.reinjected), len(res.attrs_restored), sorted(o["id"] for o in res.orphans), len(res.to_analyse))
+            d = diff_models(parse_model(out), parse_model(b))
+            prop = (len(d.added), len(d.removed), len(d.modified))
+            good = got == expected and prop == (0, 0, 0)
+            failures += not good
+            print(f"{name:42} {got[0]:>5} {got[1]:>4} {len(got[2]):>4} {got[3]:>3} {'%d/%d/%d' % prop:>9}  "
+                  f"{'OK' if good else f'ÉCHEC attendu {expected}'}")
+    print(f"\n{len(MERGE_CASES) - failures}/{len(MERGE_CASES)} fusions conformes")
     return failures
 
 

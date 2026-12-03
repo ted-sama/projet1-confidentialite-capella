@@ -26,11 +26,12 @@ Il faut Python 3.9 ou plus récent. Il n'y a aucune dépendance à installer.
 
 ```bash
 bash code/demo.sh                 # démo commentée en 4 étapes (pour la soutenance)
-python3 code/run_tests.py         # 14 comparaisons + 12 validations XSD, tout doit être OK
-python3 code/capella_diff.py <ancien> <nouveau> [--json rapport.json]
+python3 code/run_tests.py         # 14 comparaisons + 12 validations XSD + 12 fusions, tout doit être OK
+python3 code/capella_diff.py <ancien> <nouveau> [--json rapport.json] [--merge sortie]
+python3 code/merge.py <A> <B> <sortie>   # fusion seule
 ```
 
-Le code retour vaut 0 si les deux modèles sont cohérents et 1 en cas d'incohérence ou de fuite.
+Le code retour vaut 0 si les deux modèles sont cohérents et 1 en cas d'incohérence ou de fuite. Avec `--merge`, il vaut 0 si la fusion a été écrite et 1 si elle a été refusée.
 
 ## Convention de niveau
 
@@ -76,6 +77,27 @@ python3 code/capella_diff.py --xsd <ancien> <nouveau>   # valide, puis compare
 | R6 | élément marqué confidentiel qui a été supprimé | oui |
 | R7 | référence vers un identifiant qui n'existe pas | oui |
 | R8 | information n+1 trouvée dans un fichier de niveau n (fuite) | oui |
+
+## Fusion automatique (`code/merge.py`)
+
+La fusion prend A (itération i, niveau n+1) et B (itération i+1, niveau n) et produit la version n+1 de l'itération i+1. Elle demande `lxml`.
+
+| Règle | Ce qu'elle fait |
+|---|---|
+| F1 | part de B tel quel : les évolutions du niveau n sont reportées d'office |
+| F2 | réinjecte à l'identique (même id, même `secu:SecurityPkg`) chaque annotation dont toutes les cibles existent dans B (R4) |
+| F3 | repose chaque attribut `secu:` de A sur l'élément de même id dans B s'il existe encore |
+| F4 | écarte les annotations orphelines (R5) et les attributs d'éléments supprimés (R6), et les écrit dans `orphelins.json` avec leurs cibles disparues et leur XML d'origine |
+| F5 | liste les éléments ajoutés (R1), qui n'ont pas encore d'analyse de sécurité |
+| F6 | ne produit aucun fichier si R7 ou R8 se déclenche, ou si A ou B est refusé par son XSD |
+
+Le fichier produit est validé contre le XSD n+1, et les tests vérifient que diff(fusion(A, B), B) ne donne aucun ajout, suppression ni modification de niveau n. Les annotations sont replacées là où elles étaient dans A : dans le `secu:SecurityPkg` racine pour SmokeDetector, directement sous la racine pour le mini-modèle.
+
+```bash
+python3 code/merge.py fichiers_test/custom/SmokeDetector_M1_secu.capella "fichiers_test/SmokeDetector_M1''.capella" /tmp/M1pp_secu.capella
+# 2 annotations réinjectées (secu-inc-2, secu-asset-1), Smoke Alert reste confidentiel,
+# secu-inc-1 part dans /tmp/orphelins.json (sa FunctionalChain 2 a disparu)
+```
 
 ## Fichiers de test perso
 

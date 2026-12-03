@@ -12,9 +12,10 @@ Principe (CM2, slides 26 et 33) :
 Convention : tout ce qui est dans l'espace de noms SECU_NS (éléments ou attributs) est de niveau n+1.
 
 Usage :
-    python3 capella_diff.py <ancien> <nouveau> [--json rapport.json] [--xsd]
+    python3 capella_diff.py <ancien> <nouveau> [--json rapport.json] [--xsd] [--merge sortie]
 Code retour : 0 = cohérent, 1 = incohérences, fuite ou fichier refusé par son XSD.
-Dépendances : aucune (Python 3.9+), sauf --xsd qui demande lxml.
+  Avec --merge : 0 = fusion écrite (orphelins éventuels dans orphelins.json), 1 = fusion refusée.
+Dépendances : aucune (Python 3.9+), sauf --xsd et --merge qui demandent lxml.
 """
 
 from __future__ import annotations
@@ -160,12 +161,15 @@ def diff_models(old: dict[str, Element], new: dict[str, Element]) -> Report:
                 f"! {old_n[i].label()} portait {old_n[i].secu_attrs} et a été supprimé")
 
     # Incohérence 3 : référence pendante à l'intérieur du nouveau modèle (fichier corrompu)
-    for e in new_n.values():
-        for a, ts in e.refs.items():
-            for t in ts:
-                if t not in new_ids:
-                    r.inconsistencies.append(f"! {e.label()} : {a} -> #{t[:8]} introuvable")
+    r.inconsistencies += dangling_refs(new)
     return r
+
+
+def dangling_refs(index: dict[str, Element]) -> list[str]:
+    """R7 : références d'éléments de niveau n vers un id absent du même modèle."""
+    return [f"! {e.label()} : {a} -> #{t[:8]} introuvable"
+            for e in index.values() if e.level == "n"
+            for a, ts in e.refs.items() for t in ts if t not in index]
 
 
 # ---------------------------------------------------------------- 3. Affichage
@@ -194,6 +198,8 @@ def main() -> int:
     ap.add_argument("--json", help="écrit aussi le rapport dans ce fichier JSON")
     ap.add_argument("--xsd", action="store_true",
                     help="valide d'abord l'ancien contre le XSD n+1 et le nouveau contre le XSD n (lxml)")
+    ap.add_argument("--merge", metavar="SORTIE",
+                    help="produit aussi la version n+1 de l'itération i+1 (voir merge.py)")
     args = ap.parse_args()
 
     if args.xsd:
@@ -215,6 +221,12 @@ def main() -> int:
     if args.json:
         with open(args.json, "w", encoding="utf-8") as f:
             json.dump(asdict(report), f, ensure_ascii=False, indent=2)
+    if args.merge:
+        from merge import merge, print_merge
+        print()
+        result = merge(args.old, args.new, args.merge)
+        print_merge(result)
+        return 0 if result.ok else 1
     return 0 if report.ok else 1
 
 

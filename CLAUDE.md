@@ -30,9 +30,10 @@ Article de référence du prof : Bourdellès, El Hachem, Sadou, "Ensuring Requir
 
 | Chemin | Contenu |
 |---|---|
-| `code/capella_diff.py` | parser + comparateur, règles R1 à R8, option `--xsd`, option `--json` |
+| `code/capella_diff.py` | parser + comparateur, règles R1 à R8, options `--xsd`, `--json`, `--merge` |
+| `code/merge.py` | fusion automatique F1 à F6 (lxml), écrit la sortie + `orphelins.json` |
 | `code/validate_xsd.py` | validation d'un fichier contre le XSD de son niveau (lxml) |
-| `code/run_tests.py` | campagne de tests : 14 comparaisons + 12 validations XSD |
+| `code/run_tests.py` | campagne de tests : 14 comparaisons + 12 validations XSD + 12 fusions |
 | `code/generate_custom_tests.py` | régénère `fichiers_test/custom/` à partir de `SmokeDetector_M1.capella` |
 | `code/demo.sh` | démo commentée pour la soutenance |
 | `code/gantt.py` | Gantt détaillé (Excalidraw + PNG) dans `gestion_projet/` |
@@ -49,7 +50,7 @@ Spécification complète (doc partagé claude.ai) : https://claude.ai/artifact/Y
 ## Commandes
 
 ```bash
-python3 code/run_tests.py                     # doit afficher 14/14 et 12/12
+python3 code/run_tests.py                     # doit afficher 14/14, 12/12 et 12/12
 bash code/demo.sh                             # démo interactive
 python3 code/capella_diff.py --xsd fichiers_test/custom/SmokeDetector_M1_secu.capella "fichiers_test/SmokeDetector_M1''.capella"
 python3 code/validate_xsd.py n fichiers_test/custom/SmokeDetector_M1_fuite.capella
@@ -86,29 +87,23 @@ Limite assumée : pour Capella, le contenu EMF est accepté en `skip` (on ne red
 | 1. Spécification + état de l'art | spec rédigée ; mail de validation prêt (`gestion_projet/mail_prof_validation_spec.md`), envoi à confirmer avec Teddy |
 | 2. Démonstrateur v1 (J2) | fait : 14/14 |
 | 3. XSD (J3) | fait : 12/12 |
-| **4. Fusion automatique (J4)** | **prochaine étape** |
-| 5. Rapport HTML / interface | à faire |
+| 4. Fusion automatique (J4) | fait : `merge.py`, 12/12 fusions, propriété diff(F, B) = 0 vérifiée |
+| **5. Rapport HTML / interface** | **prochaine étape** |
 | 6. Évaluation | à faire |
-| 7. Article | sections 1 à 3 rédigées, section 4 avec les résultats v1 ; à compléter (XSD, fusion, conclusion) |
+| 7. Article | sections 1 à 3 rédigées, section 4 avec les résultats v1 ; à compléter (XSD, fusion : sections 3.3, 4, figure archi, conclusion) |
 | 8. Soutenance | `demo.sh` prêt ; slides à faire |
 
 Le Gantt part d'une hypothèse : rendu la semaine du 11/01. Les vraies dates ne sont pas confirmées.
 
-## Prochaine étape : phase 4, fusion automatique
+## Fusion automatique (phase 4, faite)
 
-Ajouter `--merge <sortie>` à `capella_diff.py` (ou un module `merge.py`). Règles déjà spécifiées :
+`code/merge.py` (appelé aussi par `capella_diff.py --merge <sortie>`) applique F1 à F6 :
+F1 part de B ; F2 réinjecte les annotations R4 à l'identique ; F3 repose les attributs `secu:` ; F4 écrit R5/R6 dans `orphelins.json` (avec le XML d'origine) ; F5 liste les ajouts R1 ; F6 refuse (aucun fichier) si R7, R8 ou XSD.
+Choix d'écriture : B est relu en insérant `xmlns:secu` sur sa racine avant le parse lxml (sinon `ns0:`), et son prologue (déclaration XML, commentaire Capella) est recopié tel quel. Les annotations sont replacées sous le même parent que dans A (SecurityPkg racine pour Capella, racine directe pour le mini-modèle). La sortie est revalidée contre le XSD n+1.
+Résultat de démo : M1_secu + M1'' donne secu-inc-2 et secu-asset-1 réinjectés, Smoke Alert reste confidentiel, secu-inc-1 orphelin.
+Reste à reporter dans l'article : section 3.3 (préciser F1 à F6), section 4 (tableau des fusions, figure d'archi sans "en cours"), conclusion.
 
-1. F1 : partir de B tel quel (les évolutions du niveau n sont donc reportées d'office).
-2. F2 : réinjecter dans un `secu:SecurityPkg` à la racine chaque annotation R4 (conservable), à l'identique, même id.
-3. F3 : reposer chaque attribut `secu:` de A sur l'élément de même id dans B s'il existe encore.
-4. F4 : ne pas réinjecter les annotations R5 ni les attributs R6 ; les écrire dans `orphelins.json` avec leur cible disparue.
-5. F5 : lister dans le rapport les éléments ajoutés (R1), qui n'ont pas encore d'analyse sécu.
-6. F6 : refuser la fusion (aucun fichier produit) si R7 ou R8 se déclenche, ou si un fichier est refusé par son XSD.
-
-Propriété à tester : diff(fusion(A, B), B) = 0 ajout, 0 suppression, 0 modification de niveau n ; la fusion doit passer le XSD n+1.
-Cas de démo attendu : fusion de `M1_secu` avec `M1''` → 2 annotations réinjectées (secu-inc-2, secu-asset-1) + attribut sur Smoke Alert, 1 orphelin (secu-inc-1).
-Attention à l'écriture : préserver les déclarations `xmlns` de la racine Capella (ElementTree les supprime si elles ne servent qu'aux valeurs `xsi:type` ; voir `save()` dans `generate_custom_tests.py` qui recolle la balise racine d'origine). lxml les garde, c'est plus simple pour la fusion.
-Ensuite : mettre à jour `run_tests.py`, le README, la section 3.3 et 4 de l'article.
+## Prochaine étape : phase 5, rapport HTML
 
 ## À faire tout de suite
 
