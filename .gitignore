@@ -10,3 +10,4 @@ article/*.out
 article/*.fls
 article/*.fdb_latexmk
 orphelins.json
+cours/

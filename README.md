@@ -9,7 +9,7 @@ L'outil compare deux itérations d'un modèle Capella réparties sur deux enclav
 
 | Dossier | Contenu |
 |---|---|
-| `cours/` | CM1 (contexte, métamodèles), CM2 (sujet du projet, slides 22 à 34), CM3 (les 4 livrables attendus) |
+| `cours/` | CM1, CM2 (sujet, slides 22 à 34), CM3 (livrables) ; supports du prof, gardés en local et non versionnés |
 | `fichiers_test/` | Les 3 modèles SmokeDetector fournis par le prof |
 | `fichiers_test/custom/` | Nos 14 fichiers de test, générés par `code/generate_custom_tests.py` |
 | `code/` | Le parser (`capella_diff.py`), la validation XSD (`validate_xsd.py`), les tests, la démo, le générateur de Gantt |
