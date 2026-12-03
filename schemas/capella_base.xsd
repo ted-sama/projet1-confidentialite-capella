@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Enveloppe d'un modèle Capella 7.0 (.capella) pour les deux enclaves.
+  Il n'est pas utilisé seul : capella_niveau_n.xsd et capella_niveau_n1.xsd l'incluent.
+
+  Le contenu Capella lui-même (des centaines de types EMF) n'est pas redécrit :
+  les enfants sans espace de noms de la racine sont acceptés tels quels (skip).
+  Seul le paquet de sécurité placé à la racine est contrôlé, par un joker "strict"
+  sur l'espace de noms secu: il n'est accepté que si secu.xsd est importé (niveau n+1).
+
+  Limite : XSD 1.0 ne descend pas dans un contenu "skip". Un attribut secu: posé sur un
+  élément Capella profond n'est donc pas vu ici ; la règle R8 de capella_diff.py le détecte.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           targetNamespace="http://www.polarsys.org/capella/core/modeller/7.0.0">
+
+  <xs:element name="Project">
+    <xs:complexType>
+      <xs:choice minOccurs="0" maxOccurs="unbounded">
+        <xs:any namespace="##local" processContents="skip"/>
+        <xs:any namespace="http://esiee-it.fr/recherche/secu/1.0" processContents="strict"/>
+      </xs:choice>
+      <xs:attribute name="id" type="xs:string" use="required"/>
+      <xs:attribute name="name" type="xs:string"/>
+      <xs:anyAttribute namespace="http://www.omg.org/XMI" processContents="skip"/>
+    </xs:complexType>
+  </xs:element>
+
+</xs:schema>

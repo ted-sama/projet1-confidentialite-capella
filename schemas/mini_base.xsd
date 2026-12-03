@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Métamodèle simplifié de niveau n (CM2, slide 28) pour le mini-modèle.
+  Il n'est pas utilisé seul : mini_niveau_n.xsd et mini_niveau_n1.xsd l'incluent.
+
+  Les emplacements prévus pour la sécurité sont des jokers "strict" sur l'espace
+  de noms secu: une balise ou un attribut secu: n'est accepté que si sa déclaration
+  existe, c'est-à-dire seulement quand le schéma de niveau n+1 importe secu.xsd.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:mini="http://esiee-it.fr/recherche/mini/1.0"
+           targetNamespace="http://esiee-it.fr/recherche/mini/1.0">
+
+  <!-- Liste de références : "#id1 #id2 ..." -->
+  <xs:simpleType name="RefList">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="#\S+( #\S+)*"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- Type commun à tous les éléments ; le type réel est donné par xsi:type -->
+  <xs:complexType name="Element" abstract="true">
+    <xs:attribute name="id" type="xs:string" use="required"/>
+    <xs:attribute name="name" type="xs:string"/>
+    <xs:anyAttribute namespace="http://esiee-it.fr/recherche/secu/1.0" processContents="strict"/>
+  </xs:complexType>
+
+  <xs:complexType name="OperationalObjective">
+    <xs:complexContent>
+      <xs:extension base="mini:Element">
+        <xs:attribute name="describedBy" type="mini:RefList"/>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <xs:complexType name="Scenario">
+    <xs:complexContent>
+      <xs:extension base="mini:Element">
+        <xs:attribute name="involves" type="mini:RefList"/>
+        <xs:attribute name="describes" type="mini:RefList"/>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <xs:complexType name="ActivityFunction">
+    <xs:complexContent>
+      <xs:extension base="mini:Element"/>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <xs:complexType name="InteractionExchange">
+    <xs:complexContent>
+      <xs:extension base="mini:Element">
+        <xs:attribute name="carries" type="mini:RefList"/>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <xs:complexType name="Data">
+    <xs:complexContent>
+      <xs:extension base="mini:Element"/>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <xs:element name="Model">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="ownedElements" type="mini:Element" form="unqualified"
+                    minOccurs="0" maxOccurs="unbounded"/>
+        <xs:any namespace="http://esiee-it.fr/recherche/secu/1.0" processContents="strict"
+                minOccurs="0" maxOccurs="unbounded"/>
+      </xs:sequence>
+      <xs:attribute name="id" type="xs:string" use="required"/>
+      <xs:attribute name="name" type="xs:string"/>
+    </xs:complexType>
+  </xs:element>
+
+</xs:schema>

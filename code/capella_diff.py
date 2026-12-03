@@ -12,9 +12,9 @@ Principe (CM2, slides 26 et 33) :
 Convention : tout ce qui est dans l'espace de noms SECU_NS (éléments ou attributs) est de niveau n+1.
 
 Usage :
-    python3 capella_diff.py <ancien> <nouveau> [--json rapport.json]
-Code retour : 0 = cohérent, 1 = incohérences ou fuite détectées.
-Dépendances : aucune (Python 3.9+, bibliothèque standard).
+    python3 capella_diff.py <ancien> <nouveau> [--json rapport.json] [--xsd]
+Code retour : 0 = cohérent, 1 = incohérences, fuite ou fichier refusé par son XSD.
+Dépendances : aucune (Python 3.9+), sauf --xsd qui demande lxml.
 """
 
 from __future__ import annotations
@@ -192,7 +192,21 @@ def main() -> int:
     ap.add_argument("old", help="modèle itération i (éventuellement enrichi niveau n+1)")
     ap.add_argument("new", help="modèle itération i+1 (niveau n)")
     ap.add_argument("--json", help="écrit aussi le rapport dans ce fichier JSON")
+    ap.add_argument("--xsd", action="store_true",
+                    help="valide d'abord l'ancien contre le XSD n+1 et le nouveau contre le XSD n (lxml)")
     args = ap.parse_args()
+
+    if args.xsd:
+        from validate_xsd import validate
+        errors = [(args.old, "n1", e) for e in validate(args.old, "n1")]
+        errors += [(args.new, "n", e) for e in validate(args.new, "n")]
+        print(f"== VALIDATION XSD : {len(errors)} erreur(s)")
+        for path, level, e in errors:
+            print(f"  ! niveau {level} {path} : {e}")
+        print()
+        if errors:
+            print("RÉSULTAT : fichier refusé par son schéma, comparaison non lancée")
+            return 1
 
     old, new = parse_model(args.old), parse_model(args.new)
     print(f"{len(old)} éléments dans l'ancien, {len(new)} dans le nouveau\n")

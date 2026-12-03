@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Extensions de sécurité du niveau n+1 (CM2, slides 28-29).
+  Ce schéma n'est importé que par les schémas de niveau n+1 : sans lui,
+  toute balise ou tout attribut secu: est refusé.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:secu="http://esiee-it.fr/recherche/secu/1.0"
+           targetNamespace="http://esiee-it.fr/recherche/secu/1.0"
+           elementFormDefault="qualified">
+
+  <!-- Référence vers un élément du modèle : "#<id>" -->
+  <xs:simpleType name="Ref">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="#\S+"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:complexType name="SecuElement">
+    <xs:attribute name="id" type="xs:string" use="required"/>
+    <xs:attribute name="name" type="xs:string"/>
+  </xs:complexType>
+
+  <!-- Incident de sécurité, rattaché à un scénario (FunctionalChain) -->
+  <xs:element name="SecurityIncident">
+    <xs:complexType>
+      <xs:complexContent>
+        <xs:extension base="secu:SecuElement">
+          <xs:attribute name="occursAs" type="secu:Ref" use="required"/>
+        </xs:extension>
+      </xs:complexContent>
+    </xs:complexType>
+  </xs:element>
+
+  <!-- Actif à protéger, rattaché à un élément de niveau n -->
+  <xs:element name="Asset">
+    <xs:complexType>
+      <xs:complexContent>
+        <xs:extension base="secu:SecuElement">
+          <xs:attribute name="considers" type="secu:Ref" use="required"/>
+        </xs:extension>
+      </xs:complexContent>
+    </xs:complexType>
+  </xs:element>
+
+  <!-- Paquet qui regroupe les annotations -->
+  <xs:element name="SecurityPkg">
+    <xs:complexType>
+      <xs:complexContent>
+        <xs:extension base="secu:SecuElement">
+          <xs:choice minOccurs="0" maxOccurs="unbounded">
+            <xs:element ref="secu:SecurityIncident"/>
+            <xs:element ref="secu:Asset"/>
+          </xs:choice>
+        </xs:extension>
+      </xs:complexContent>
+    </xs:complexType>
+  </xs:element>
+
+  <!-- Attribut posé sur un élément de niveau n (une donnée) -->
+  <xs:attribute name="assetConfidential" type="xs:boolean"/>
+
+</xs:schema>

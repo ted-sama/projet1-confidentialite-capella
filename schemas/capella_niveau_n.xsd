@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Enclave de niveau n : modèle Capella sans annotation de sécurité. -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           targetNamespace="http://www.polarsys.org/capella/core/modeller/7.0.0">
+  <xs:include schemaLocation="capella_base.xsd"/>
+</xs:schema>

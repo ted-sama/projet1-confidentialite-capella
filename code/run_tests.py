@@ -64,8 +64,43 @@ def main() -> int:
         status = "OK" if not bad else f"ÉCHEC {bad}"
         print(f"{name:52} {got['added']:>3} {got['removed']:>3} {got['modified']:>3} "
               f"{got['inconsistencies']:>5} {got['leaks']:>5}  {status}")
-    print(f"\n{len(SCENARIOS) - failures}/{len(SCENARIOS)} scénarios conformes")
-    return 1 if failures else 0
+    print(f"\n{len(SCENARIOS) - failures}/{len(SCENARIOS)} scénarios de comparaison conformes")
+    return 1 if (failures or run_xsd_tests()) else 0
+
+
+# Validation XSD : (fichier, niveau du schéma, valide attendu ?)
+XSD_CASES = [
+    (f"{CUSTOM}/mini_v1_n.xml", "n", True),
+    (f"{CUSTOM}/mini_v2_n_ajout.xml", "n", True),
+    (f"{CUSTOM}/mini_v1_n1_secu.xml", "n", False),          # info n+1 dans l'enclave n
+    (f"{CUSTOM}/mini_v2_n_fuite.xml", "n", False),
+    (f"{CUSTOM}/mini_v1_n1_secu.xml", "n1", True),
+    (f"{CUSTOM}/mini_v1_n1_secu_invalide.xml", "n1", False),  # incident sans occursAs
+    (f"{PROF}/SmokeDetector_M1.capella", "n", True),
+    (f"{PROF}/SmokeDetector_M1'.capella", "n", True),
+    (f"{PROF}/SmokeDetector_M1''.capella", "n", True),
+    (f"{CUSTOM}/SmokeDetector_M1_secu.capella", "n", False),
+    (f"{CUSTOM}/SmokeDetector_M1_secu.capella", "n1", True),
+    (f"{CUSTOM}/SmokeDetector_M1_fuite.capella", "n", False),
+]
+
+
+def run_xsd_tests() -> int:
+    try:
+        from validate_xsd import validate
+    except ImportError:
+        print("\nValidation XSD non testée : lxml absent (pip install lxml)")
+        return 0
+    failures = 0
+    print(f"\n{'Fichier':48} {'XSD':>4} {'attendu':>9} {'obtenu':>9}  statut")
+    for path, level, expected in XSD_CASES:
+        got = not validate(path, level)
+        failures += got != expected
+        word = lambda ok: "valide" if ok else "refusé"
+        print(f"{os.path.basename(path):48} {level:>4} {word(expected):>9} {word(got):>9}  "
+              f"{'OK' if got == expected else 'ÉCHEC'}")
+    print(f"\n{len(XSD_CASES) - failures}/{len(XSD_CASES)} validations XSD conformes")
+    return failures
 
 
 if __name__ == "__main__":

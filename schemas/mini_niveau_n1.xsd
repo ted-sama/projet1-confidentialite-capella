@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Enclave de niveau n+1 : le même métamodèle, plus les extensions de sécurité. -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           targetNamespace="http://esiee-it.fr/recherche/mini/1.0">
+  <xs:import namespace="http://esiee-it.fr/recherche/secu/1.0" schemaLocation="secu.xsd"/>
+  <xs:include schemaLocation="mini_base.xsd"/>
+</xs:schema>

@@ -11,8 +11,9 @@ L'outil compare deux itérations d'un modèle Capella réparties sur deux enclav
 |---|---|
 | `cours/` | CM1 (contexte, métamodèles), CM2 (sujet du projet, slides 22 à 34), CM3 (les 4 livrables attendus) |
 | `fichiers_test/` | Les 3 modèles SmokeDetector fournis par le prof |
-| `fichiers_test/custom/` | Nos 13 fichiers de test, générés par `code/generate_custom_tests.py` |
-| `code/` | Le parser (`capella_diff.py`), les tests, la démo, le générateur de Gantt |
+| `fichiers_test/custom/` | Nos 14 fichiers de test, générés par `code/generate_custom_tests.py` |
+| `code/` | Le parser (`capella_diff.py`), la validation XSD (`validate_xsd.py`), les tests, la démo, le générateur de Gantt |
+| `schemas/` | Les schémas XSD des deux enclaves (niveau n et niveau n+1) |
 | `article/` | L'article au format LNCS, à importer dans Overleaf (voir `article/README.md`) |
 | `gestion_projet/` | Gantt (Excalidraw et PNG), planning, mail de validation de la spec |
 | `notes/` | Photo du tableau |
@@ -25,7 +26,7 @@ Il faut Python 3.9 ou plus récent. Il n'y a aucune dépendance à installer.
 
 ```bash
 bash code/demo.sh                 # démo commentée en 4 étapes (pour la soutenance)
-python3 code/run_tests.py         # les 14 scénarios, résultat attendu : 14/14
+python3 code/run_tests.py         # 14 comparaisons + 12 validations XSD, tout doit être OK
 python3 code/capella_diff.py <ancien> <nouveau> [--json rapport.json]
 ```
 
@@ -39,6 +40,29 @@ Un élément ou un attribut placé dans l'espace de noms `http://esiee-it.fr/rec
 - `secu:Asset` vise un élément de niveau n par l'attribut `considers="#id"`.
 - `secu:assetConfidential="true"` se pose directement sur un élément de niveau n.
 - Les annotations sont rangées dans un `secu:SecurityPkg`.
+
+## Schémas XSD (dossier `schemas/`)
+
+Chaque enclave a son schéma. La différence entre les deux niveaux tient en une ligne : le schéma n+1 importe `secu.xsd`, le schéma n non.
+
+| Fichier | Rôle |
+|---|---|
+| `secu.xsd` | extensions de sécurité : `SecurityPkg`, `SecurityIncident` (occursAs obligatoire), `Asset` (considers obligatoire), attribut `assetConfidential` (booléen) |
+| `mini_base.xsd` | métamodèle de la slide 28 : objectif, scénario, fonction, échange, donnée |
+| `mini_niveau_n.xsd`, `mini_niveau_n1.xsd` | schémas des deux enclaves pour le mini-modèle |
+| `capella_base.xsd` | enveloppe d'un fichier Capella 7.0 : le contenu Capella est accepté tel quel, seul le paquet `secu:` est contrôlé |
+| `capella_niveau_n.xsd`, `capella_niveau_n1.xsd` | schémas des deux enclaves pour Capella |
+
+Les emplacements prévus pour la sécurité sont des jokers `strict` sur l'espace de noms `secu:`. Une balise `secu:` n'y est acceptée que si sa déclaration existe, donc seulement quand `secu.xsd` est importé. Le fichier de niveau n qui contient du `secu:` est refusé (no write down), et une annotation mal formée est refusée au niveau n+1.
+
+Limite : XSD 1.0 ne contrôle pas l'intérieur du contenu Capella. Un attribut `secu:` caché sur un élément Capella profond passe le XSD, et c'est la règle R8 du comparateur qui le détecte.
+
+```bash
+pip install lxml                                    # uniquement pour la validation XSD
+python3 code/validate_xsd.py n  fichiers_test/SmokeDetector_M1.capella
+python3 code/validate_xsd.py n1 fichiers_test/custom/SmokeDetector_M1_secu.capella
+python3 code/capella_diff.py --xsd <ancien> <nouveau>   # valide, puis compare
+```
 
 ## Règles de détection
 
@@ -59,6 +83,7 @@ Un élément ou un attribut placé dans l'espace de noms `http://esiee-it.fr/rec
 |---|---|
 | `mini_v1_n.xml` | mini-modèle de la slide 29 : objectif, 2 scénarios, 2 fonctions, 1 échange, 1 donnée |
 | `mini_v1_n1_secu.xml` | le même, avec 2 incidents de sécurité et la donnée `d1` marquée confidentielle |
+| `mini_v1_n1_secu_invalide.xml` | le même, mais un incident sans `occursAs` (refusé par le XSD n+1) |
 | `mini_v2_n_ajout.xml` | un échange et une donnée en plus |
 | `mini_v2_n_suppr_scenario.xml` | le scénario `sc2` (visé par l'incident `fe2`) supprimé |
 | `mini_v2_n_suppr_donnee_confidentielle.xml` | l'échange `ie1` et la donnée confidentielle `d1` supprimés |

@@ -157,6 +157,9 @@ def mini() -> None:
     secu = dict(MINI_BASE)
     secu["d1"] = '<ownedElements xsi:type="mini:Data" id="d1" name="Niveau de fumée" secu:assetConfidential="true"/>'
     mini_write("mini_v1_n1_secu.xml", secu, MINI_SECU)
+    # annotation n+1 mal formée (incident sans occursAs) : doit être refusée par le XSD n+1
+    mini_write("mini_v1_n1_secu_invalide.xml", secu,
+               [MINI_SECU[0].replace(' occursAs="#sc1"', ''), MINI_SECU[1]])
 
     v = dict(MINI_BASE)
     v["ie2"] = '<ownedElements xsi:type="mini:InteractionExchange" id="ie2" name="Signal sonore" carries="#d2"/>'
