@@ -1,6 +1,6 @@
 # Projet 1 : confidentialité des modèles Capella (parser XML)
 
-Binôme : Teddy Nsoki (modèle, parser) et Ilias (sécurité, état de l'art).
+Binôme : Teddy Nsoki (modèle, parser) et Ilias Frej (sécurité, état de l'art).
 Encadrant : Michel Bourdellès, cours d'initiation à la recherche, ESIEE-IT ING5.
 
 L'outil compare deux itérations d'un modèle Capella réparties sur deux enclaves. Il signale ce qu'il faut reporter du niveau n vers le niveau n+1, les annotations de sécurité devenues orphelines et les fuites d'information vers le niveau n.

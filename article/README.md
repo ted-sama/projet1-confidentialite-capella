@@ -5,5 +5,5 @@
 3. Uploader `refs.bib` dans le projet.
 4. Recompiler. `llncs.cls` et `splncs04.bst` viennent du template.
 
-À compléter : nom de famille d'Ilias (ligne `\author`), conclusion en fin de projet.
+À compléter : conclusion en fin de projet.
 Sections 1, 2 et 3 : rédigées. Section 4 : résultats du démonstrateur v1 (fusion et XSD à ajouter).
