@@ -16,8 +16,10 @@ Les dates suivent le Gantt (`gantt.png`). Elles reposent sur une hypothèse : re
 
 Un point d'avancement est prévu avec le prof à chaque cours.
 
-## État au 20/11
+## État au 03/12
 
-- Spec rédigée, en attente de validation (mail prêt : `mail_prof_validation_spec.md`).
-- Démonstrateur v1 prêt : 14/14 scénarios.
+- Spec rédigée, mail de validation prêt (`mail_prof_validation_spec.md`).
+- Démonstrateur v1 prêt : 14/14 scénarios (J2).
+- Schémas XSD des deux enclaves faits : 12/12 validations (J3).
 - Article : sections 1 à 3 rédigées, section 4 avec les résultats du démonstrateur v1.
+- Prochaine étape : fusion automatique (J4).
