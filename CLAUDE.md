@@ -83,7 +83,7 @@ Limite assumée : pour Capella, le contenu EMF est accepté en `skip` (on ne red
 
 | Phase | État |
 |---|---|
-| 0. Cadrage (Git, Overleaf, Gantt) | fait localement ; repo GitHub pas encore créé (voir "À faire tout de suite") |
+| 0. Cadrage (Git, Overleaf, Gantt) | fait ; repo public https://github.com/ted-sama/projet1-confidentialite-capella |
 | 1. Spécification + état de l'art | spec rédigée ; mail de validation prêt (`gestion_projet/mail_prof_validation_spec.md`), envoi à confirmer avec Teddy |
 | 2. Démonstrateur v1 (J2) | fait : 14/14 |
 | 3. XSD (J3) | fait : 12/12 |
@@ -108,8 +108,6 @@ Reste à reporter dans l'article : section 3.3 (préciser F1 à F6), section 4 (
 ## À faire tout de suite
 
 - [ ] Supprimer `.git/stale/` (fichiers temporaires de Git laissés par une session précédente).
-- [ ] Créer le repo GitHub privé et pousser :
-  `gh repo create projet1-confidentialite-capella --private --source=. --remote=origin --push`
 - [ ] Inviter Ilias (demander son pseudo GitHub à Teddy) :
   `gh api -X PUT repos/ted-sama/projet1-confidentialite-capella/collaborators/<PSEUDO> -f permission=push`
 - [ ] Vérifier avec Teddy si le prof a répondu au mail (convention `secu:`, XSD à écrire par nous, date de rendu, format du Gantt).
