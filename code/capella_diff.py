@@ -66,6 +66,10 @@ def parse_model(path: str) -> dict[str, Element]:
     root = ET.parse(path).getroot()
     index: dict[str, Element] = {}
 
+    def keep_secu(e: Element) -> None:
+        """Garde une info n+1 sans id, ou dont l'id est repris plus loin, pour que R8 la voie."""
+        index[f"secu~{len(index)}"] = e
+
     def walk(node: ET.Element, parent_id: str | None) -> None:
         node_id = node.get("id")
         if node_id:
@@ -79,12 +83,18 @@ def parse_model(path: str) -> dict[str, Element]:
                     refs[local(attr)] = [v.lstrip("#") for v in value.split()]
             if node_id in index:
                 print(f"[warn] id dupliqué : {node_id}", file=sys.stderr)
+                hidden = index[node_id]
+                if hidden.level == "n+1" or hidden.secu_attrs:
+                    keep_secu(hidden)
             index[node_id] = Element(
                 id=node_id, tag=local(node.tag), type=node.get(XSI_TYPE, ""),
                 name=node.get("name"), parent_id=parent_id, level=level,
                 refs=refs, secu_attrs=secu_attrs,
             )
             parent_id = node_id
+        elif is_secu(node.tag) or any(is_secu(a) for a in node.attrib):
+            keep_secu(Element(id="sans id", tag=local(node.tag), type=node.get(XSI_TYPE, ""),
+                              name=node.get("name"), parent_id=parent_id, level="n+1"))
         for child in node:
             walk(child, parent_id)
 

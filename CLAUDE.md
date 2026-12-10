@@ -35,6 +35,7 @@ Article de référence du prof : Bourdellès, El Hachem, Sadou, "Ensuring Requir
 | `code/validate_xsd.py` | validation d'un fichier contre le XSD de son niveau (lxml) |
 | `code/run_tests.py` | campagne de tests : 14 comparaisons + 12 validations XSD + 12 fusions |
 | `code/generate_custom_tests.py` | régénère `fichiers_test/custom/` à partir de `SmokeDetector_M1.capella` |
+| `code/evaluation.py` | mesures pour l'article (environ 40 s) |
 | `code/demo.sh` | démo commentée pour la soutenance |
 | `code/gantt.py` | Gantt détaillé (Excalidraw + PNG) dans `gestion_projet/` |
 | `schemas/` | XSD : `secu.xsd`, `mini_base.xsd`, `capella_base.xsd`, et les wrappers `*_niveau_n.xsd` / `*_niveau_n1.xsd` |
@@ -89,8 +90,8 @@ Limite assumée : pour Capella, le contenu EMF est accepté en `skip` (on ne red
 | 3. XSD (J3) | fait : 12/12 |
 | 4. Fusion automatique (J4) | fait : `merge.py`, 12/12 fusions, propriété diff(F, B) = 0 vérifiée |
 | **5. Rapport HTML / interface** | **prochaine étape** |
-| 6. Évaluation | à faire |
-| 7. Article | sections 1 à 3 rédigées, section 4 avec les résultats v1 ; à compléter (XSD, fusion : sections 3.3, 4, figure archi, conclusion) |
+| 6. Évaluation | faite : `code/evaluation.py` (fuites, suppressions, temps), résultats dans la section 4 de l'article |
+| 7. Article | rédigé en entier ; à compiler dans Overleaf et à relire avec Ilias |
 | 8. Soutenance | `demo.sh` prêt ; slides à faire |
 
 Le Gantt part d'une hypothèse : rendu la semaine du 11/01. Les vraies dates ne sont pas confirmées.
@@ -101,7 +102,6 @@ Le Gantt part d'une hypothèse : rendu la semaine du 11/01. Les vraies dates ne 
 F1 part de B ; F2 réinjecte les annotations R4 à l'identique ; F3 repose les attributs `secu:` ; F4 écrit R5/R6 dans `orphelins.json` (avec le XML d'origine) ; F5 liste les ajouts R1 ; F6 refuse (aucun fichier) si R7, R8 ou XSD.
 Choix d'écriture : B est relu en insérant `xmlns:secu` sur sa racine avant le parse lxml (sinon `ns0:`), et son prologue (déclaration XML, commentaire Capella) est recopié tel quel. Les annotations sont replacées sous le même parent que dans A (SecurityPkg racine pour Capella, racine directe pour le mini-modèle). La sortie est revalidée contre le XSD n+1.
 Résultat de démo : M1_secu + M1'' donne secu-inc-2 et secu-asset-1 réinjectés, Smoke Alert reste confidentiel, secu-inc-1 orphelin.
-Reste à reporter dans l'article : section 3.3 (préciser F1 à F6), section 4 (tableau des fusions, figure d'archi sans "en cours"), conclusion.
 
 ## Prochaine étape : phase 5, rapport HTML
 

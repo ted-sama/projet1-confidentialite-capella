@@ -29,6 +29,7 @@ bash code/demo.sh                 # démo commentée en 4 étapes (pour la soute
 python3 code/run_tests.py         # 14 comparaisons + 12 validations XSD + 12 fusions, tout doit être OK
 python3 code/capella_diff.py <ancien> <nouveau> [--json rapport.json] [--merge sortie]
 python3 code/merge.py <A> <B> <sortie>   # fusion seule
+python3 code/evaluation.py        # mesures de la section 4 de l'article (environ 40 s, demande lxml)
 ```
 
 Le code retour vaut 0 si les deux modèles sont cohérents et 1 en cas d'incohérence ou de fuite. Avec `--merge`, il vaut 0 si la fusion a été écrite et 1 si elle a été refusée.
@@ -56,7 +57,7 @@ Chaque enclave a son schéma. La différence entre les deux niveaux tient en une
 
 Les emplacements prévus pour la sécurité sont des jokers `strict` sur l'espace de noms `secu:`. Une balise `secu:` n'y est acceptée que si sa déclaration existe, donc seulement quand `secu.xsd` est importé. Le fichier de niveau n qui contient du `secu:` est refusé (no write down), et une annotation mal formée est refusée au niveau n+1.
 
-Limite : XSD 1.0 ne contrôle pas l'intérieur du contenu Capella. Un attribut `secu:` caché sur un élément Capella profond passe le XSD, et c'est la règle R8 du comparateur qui le détecte.
+Limite : le schéma ne contrôle pas l'intérieur du contenu Capella. Un attribut `secu:` caché sur un élément Capella profond passe le XSD, et c'est la règle R8 du comparateur qui le détecte.
 
 ```bash
 pip install lxml                                    # uniquement pour la validation XSD

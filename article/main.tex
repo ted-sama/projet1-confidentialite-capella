@@ -11,7 +11,7 @@
 \usepackage{listings}
 \usepackage{xcolor}
 \usepackage{tikz}
-\usetikzlibrary{arrows.meta,positioning,fit}
+\usetikzlibrary{arrows.meta,positioning,fit,babel}
 \usepackage{url}
 \usepackage{hyperref}
 
@@ -31,7 +31,7 @@ Initiation à la recherche, encadrant : Michel Bourdellès}
 \maketitle
 
 \begin{abstract}
-Dans les projets industriels sensibles, un même modèle système est partagé par des équipes qui n'ont pas le même niveau d'habilitation. L'analyse de sécurité ajoute au modèle des informations confidentielles que l'équipe de conception ne doit pas voir. Comme la conception avance par itérations, chaque nouvelle version produite au niveau non classifié doit être reportée au niveau confidentiel sans perdre les annotations de sécurité déjà faites. Nous proposons un outil qui compare deux itérations d'un modèle Capella au format XMI, classe chaque écart selon huit règles, signale les annotations devenues orphelines et détecte toute fuite d'information vers le niveau inférieur. Sur le modèle SmokeDetector fourni et sur un jeu de treize fichiers construits pour l'occasion, les quatorze scénarios de test donnent le résultat attendu, en une vingtaine de millisecondes par comparaison.
+Dans les projets industriels sensibles, un même modèle système est partagé par des équipes qui n'ont pas le même niveau d'habilitation. L'analyse de sécurité ajoute au modèle des informations confidentielles que l'équipe de conception ne doit pas voir. Comme la conception avance par itérations, chaque nouvelle version produite au niveau non classifié doit être reportée au niveau confidentiel sans perdre les annotations de sécurité déjà faites. Nous proposons un outil qui compare deux itérations d'un modèle Capella au format XMI et classe chaque écart selon huit règles. Il signale les annotations devenues orphelines et les fuites vers le niveau inférieur, puis construit la version confidentielle de la nouvelle itération. Deux schémas XSD, un par niveau, contrôlent les fichiers en entrée et en sortie. Sur le modèle SmokeDetector, l'outil retrouve toutes les fuites que nous avons injectées dans les 452 éléments du modèle et traite une itération en moins de 10~ms.
 
 \keywords{MBSE \and Capella \and Confidentialité \and Bell-LaPadula \and Différence de modèles \and XMI}
 \end{abstract}
@@ -55,7 +55,7 @@ La difficulté vient du caractère itératif de la conception. L'équipe de nive
   \item comment détecter les incohérences entre deux itérations, en particulier une annotation de sécurité qui vise un élément supprimé ?
 \end{enumerate}
 
-La solution doit aussi respecter les critères d'évaluation posés pour ce sujet~\cite{capelladays2024} : confidentialité, intégrité et cohérence, absence de fuite, pas d'étiquetage manuel, compatibilité avec un cycle itératif, généricité et intégration aux outils de modélisation existants.
+La solution doit aussi respecter les critères d'évaluation posés pour ce sujet~\cite{capelladays2024} : confidentialité, intégrité et cohérence, absence de fuite, confidentialité du stockage, pas d'étiquetage manuel, compatibilité avec un cycle itératif, généricité et intégration aux outils de modélisation existants.
 
 % =====================================================================
 \section{État de l'art et limites}
@@ -95,7 +95,7 @@ Aucun des travaux cités ne fournit, à notre connaissance, un outil qui compare
 
 \subsection{Métamodèle et marquage du niveau $n+1$}
 
-Le niveau $n$ reprend cinq concepts du métamodèle MBCA : objectif opérationnel, scénario, activité ou fonction, interaction ou échange, et donnée. Dans Capella, nous les faisons correspondre respectivement aux capacités opérationnelles, aux chaînes fonctionnelles (\texttt{FunctionalChain}), aux fonctions des différentes couches, aux échanges fonctionnels (\texttt{FunctionalExchange}) et aux éléments d'information. Le niveau $n+1$ ajoute deux extensions : l'incident de sécurité, relié à un scénario, et l'attribut booléen \texttt{AssetConfidential} sur une donnée.
+Le niveau $n$ reprend cinq concepts du métamodèle MBCA : objectif opérationnel, scénario, activité ou fonction, interaction ou échange, et donnée. Dans Capella, nous les faisons correspondre respectivement aux capacités opérationnelles, aux chaînes fonctionnelles (\texttt{FunctionalChain}), aux fonctions des différentes couches, aux échanges fonctionnels (\texttt{FunctionalExchange}) et aux éléments d'information. Le niveau $n+1$ ajoute deux extensions : l'incident de sécurité, relié à un scénario, et l'attribut booléen \texttt{assetConfidential} sur une donnée.
 
 Pour éviter tout étiquetage manuel, le niveau se déduit d'un espace de noms XML. Tout élément ou attribut placé dans l'espace \texttt{secu:} est de niveau $n+1$, tout le reste est de niveau $n$ (Listing~\ref{lst:secu}).
 
@@ -110,7 +110,7 @@ Pour éviter tout étiquetage manuel, le niveau se déduit d'un espace de noms X
 
 \subsection{Règles de comparaison}
 
-Soit $A$ le modèle de l'itération $i$ enrichi au niveau $n+1$, $B$ le modèle de l'itération $i+1$ produit au niveau $n$, et $A_n$, $B_n$ leurs éléments de niveau $n$. Les éléments sont appariés par leur identifiant. Le tableau~\ref{tab:regles} donne les huit règles qui classent chaque écart. Les quatre dernières sont bloquantes.
+Soit $A$ le modèle de l'itération $i$ enrichi au niveau $n+1$, $B$ le modèle de l'itération $i+1$ produit au niveau $n$, et $A_n$, $B_n$ leurs éléments de niveau $n$. Les éléments sont appariés par leur identifiant. Le tableau~\ref{tab:regles} donne les huit règles qui classent chaque écart. Les quatre dernières signalent un problème à corriger ; parmi elles, seules R7 et R8 empêchent la fusion.
 
 \begin{table}[t]
 \centering
@@ -135,17 +135,48 @@ R8 Fuite & $B$ contient un élément ou un attribut \texttt{secu:} & fuite \\
 
 La règle R8 vérifie la propriété \emph{no write down} sur les fichiers eux-mêmes : un fichier destiné à l'enclave $n$ qui contient une information de niveau $n+1$ est rejeté, quelle que soit la façon dont elle y est arrivée.
 
-\subsection{Fusion automatique}
+\subsection{Un schéma XSD par enclave}
+\label{sec:xsd}
 
-La version de niveau $n+1$ de l'itération $i+1$ part de $B$ tel quel, ce qui reporte d'office les ajouts, suppressions et modifications du niveau $n$. L'outil y réinjecte ensuite les annotations conservables (R4) et les attributs \texttt{secu:} dont l'élément porteur existe encore. Les annotations orphelines (R5, R6) ne sont pas réinjectées : elles sont listées pour que l'expert sécurité décide de leur sort. La fusion est refusée si R7 ou R8 se déclenche. Le niveau $n$ reste ainsi la seule source de vérité pour la conception, et l'analyse de sécurité ne modifie jamais un élément de niveau $n$.
+Le sujet demande de s'appuyer sur la description XSD des fichiers. Nous avons écrit un schéma pour chaque niveau, en évitant de décrire deux fois le modèle. Un schéma de base décrit le niveau $n$. Aux endroits où une information de sécurité peut apparaître, il place un joker réservé à l'espace de noms \texttt{secu:} et réglé en mode \texttt{strict} (Listing~\ref{lst:xsd}). Dans ce mode, le validateur n'accepte un élément que s'il en connaît la déclaration. Or ces déclarations sont dans un fichier à part, \texttt{secu.xsd}, que seul le schéma de niveau $n+1$ importe.
+
+\begin{lstlisting}[language=XML, caption={Joker du schéma de base et import propre au niveau $n+1$.}, label={lst:xsd}]
+<!-- schema de base, commun aux deux niveaux -->
+<xs:any namespace="http://esiee-it.fr/recherche/secu/1.0"
+        processContents="strict" minOccurs="0" maxOccurs="unbounded"/>
+<!-- schema de niveau n+1 uniquement -->
+<xs:import namespace="http://esiee-it.fr/recherche/secu/1.0"
+           schemaLocation="secu.xsd"/>
+\end{lstlisting}
+
+Une ligne d'import sépare donc les deux schémas. Au niveau $n$, un élément \texttt{secu:} placé sur un joker est refusé. Au niveau $n+1$, il est accepté s'il est bien formé : un incident sans \texttt{occursAs}, par exemple, est rejeté.
+
+Pour le mini-modèle, le schéma décrit tout le métamodèle. Pour Capella, redécrire le métamodèle complet était hors de portée. Le schéma ne contrôle que la racine et le paquet de sécurité, et laisse passer le reste sans l'examiner. Une information \texttt{secu:} placée plus bas dans l'arbre lui échappe, d'où la nécessité de R8, qui parcourt tout le fichier. La section~\ref{sec:eval} mesure cet écart.
+
+\subsection{Fusion automatique}
+\label{sec:fusion}
+
+La fusion construit la version de niveau $n+1$ de l'itération $i+1$ à partir de $A$ et de $B$. Elle suit six règles.
+\begin{description}
+  \item[F1] Le point de départ est $B$ tel quel, ce qui reporte d'office les évolutions du niveau $n$.
+  \item[F2] Chaque annotation conservable (R4) est réinjectée à l'identique, avec son identifiant.
+  \item[F3] Chaque attribut \texttt{secu:} est reposé sur l'élément de même identifiant dans $B$, s'il existe encore.
+  \item[F4] Les annotations orphelines (R5) et les attributs des éléments supprimés (R6) sont écartés. Ils sont écrits dans un fichier séparé avec leur cible disparue et leur contenu d'origine.
+  \item[F5] Les éléments ajoutés (R1) sont listés, car ils n'ont pas encore été analysés.
+  \item[F6] Aucun fichier n'est produit si R7 ou R8 se déclenche, ou si un schéma refuse $A$, $B$ ou le résultat.
+\end{description}
+
+Nous aurions pu bloquer la fusion dès qu'une annotation devient orpheline. Cela aurait obligé l'expert sécurité à tout corriger avant de disposer du nouveau modèle, alors que supprimer un élément est courant pendant la conception. Avec F4, l'expert dispose tout de suite d'un modèle à jour et décide ensuite du sort des annotations écartées.
+
+Le niveau $n$ reste la seule source de vérité pour la conception : si l'on retire du résultat tout ce qui est \texttt{secu:}, on doit retrouver $B$. Nous avons vérifié cette propriété (section~\ref{sec:eval}).
 
 % =====================================================================
-\section{Mise en œuvre et premiers résultats}
+\section{Mise en œuvre et résultats}
 \label{sec:resultats}
 
 \subsection{Démonstrateur}
 
-Le démonstrateur est écrit en Python, sans dépendance externe pour le moment. Il suit le découpage de la figure~\ref{fig:archi}. Le parseur parcourt l'arbre XMI, indexe chaque élément par son identifiant, relève ses références (attributs de la forme \texttt{\#id}) et déduit son niveau de l'espace de noms. Le comparateur applique ensuite les règles R1 à R8. La validation par schémas XSD et la fusion sont en cours de développement.
+Le démonstrateur est écrit en Python et suit le découpage de la figure~\ref{fig:archi}. Le parseur parcourt l'arbre XMI, indexe chaque élément par son identifiant, relève ses références (attributs de la forme \texttt{\#id}) et déduit son niveau de l'espace de noms. Le comparateur applique ensuite les règles R1 à R8. Ces deux parties n'utilisent que la bibliothèque standard. La validation XSD et la fusion s'appuient sur \texttt{lxml}, qui conserve les déclarations d'espaces de noms dont Capella a besoin dans les attributs \texttt{xsi:type}.
 
 \begin{figure}[t]
 \centering
@@ -155,19 +186,20 @@ Le démonstrateur est écrit en Python, sans dépendance externe pour le moment.
   arr/.style={-{Stealth[length=2mm]}, semithick}]
   \node[io] (a) {$A$ : itération $i$\\niveau $n+1$};
   \node[io, below=4mm of a] (b) {$B$ : itération $i{+}1$\\niveau $n$};
-  \node[box, right=5mm of a, yshift=-6mm] (p) {Parseur\\index par id};
+  \node[box, right=5mm of a, yshift=-6mm] (p) {XSD, puis\\parseur};
   \node[box, right=3mm of p] (c) {Comparateur\\R1 à R8};
-  \node[box, right=3mm of c, dashed] (f) {Fusion\\(en cours)};
-  \node[io, right=4mm of f, yshift=6mm] (r) {Rapport};
+  \node[box, right=3mm of c] (f) {Fusion\\F1 à F6};
+  \node[io, right=4mm of f, yshift=6mm] (r) {Rapport et\\orphelins};
   \node[io, right=4mm of f, yshift=-6mm] (m) {$B$ enrichi};
   \draw[arr] (a.east) -- (p);
   \draw[arr] (b.east) -- (p);
   \draw[arr] (p) -- (c);
   \draw[arr] (c) -- (f);
   \draw[arr] (c.north) |- (r.west);
+  \draw[arr] (f.east) -- (r.west);
   \draw[arr] (f.east) -- (m.west);
 \end{tikzpicture}
-\caption{Architecture du démonstrateur. Les éléments en pointillés ne sont pas encore implémentés.}
+\caption{Architecture du démonstrateur.}
 \label{fig:archi}
 \end{figure}
 
@@ -177,13 +209,13 @@ Les fichiers fournis pour le projet contiennent le modèle SmokeDetector (452 é
 \begin{itemize}
   \item $M1_{secu}$, la version de niveau $n+1$ de $M1$, avec deux incidents de sécurité, un actif et un échange marqué confidentiel ;
   \item quatre variantes de $M1$ (renommages, suppression manuelle d'un échange, modifications mêlées, fuite) ;
-  \item un mini-modèle de sept éléments qui reprend l'exemple du cours, avec sa version $n+1$ et six variantes.
+  \item un mini-modèle de sept éléments qui reprend l'exemple du cours, avec sa version $n+1$, une version $n+1$ mal formée et six variantes.
 \end{itemize}
 Un script régénère ces fichiers à partir de $M1$, ce qui rend les expériences reproductibles.
 
-\subsection{Résultats}
+\subsection{Comparaison et validation}
 
-Le tableau~\ref{tab:resultats} donne le résultat des quatorze scénarios. Tous correspondent au résultat attendu. Le cas central est la comparaison de $M1_{secu}$ avec $M1''$ : l'outil relève les 16 suppressions et signale que l'incident \og Alerte lumineuse falsifiée \fg{} vise une chaîne fonctionnelle qui n'existe plus. Les deux autres annotations restent conservables. Une comparaison complète de SmokeDetector prend environ 20~ms (Python 3.13).
+Le tableau~\ref{tab:resultats} donne le résultat des quatorze scénarios. Tous correspondent au résultat attendu. Le cas central est la comparaison de $M1_{secu}$ avec $M1''$ : l'outil relève les 16 suppressions et signale que l'incident \og Alerte lumineuse falsifiée \fg{} vise une chaîne fonctionnelle qui n'existe plus. Les deux autres annotations restent conservables. Côté schémas, nous avons validé douze couples fichier et niveau, et les douze verdicts sont ceux attendus.
 
 \begin{table}[t]
 \centering
@@ -198,9 +230,9 @@ Scénario & Aj. & Sup. & Mod. & Inc. & Fui. & Règles \\
 mini : aucune évolution & 0 & 0 & 0 & 0 & 0 & R4 \\
 mini : ajout échange + donnée & 2 & 0 & 0 & 0 & 0 & R1 \\
 mini : scénario supprimé & 0 & 1 & 1 & 1 & 0 & R2, R3, R5 \\
-mini : donnée confidentielle supprimée & 0 & 2 & 1 & 1 & 0 & R2, R6 \\
+mini : donnée confidentielle supprimée & 0 & 2 & 1 & 1 & 0 & R2, R3, R6 \\
 mini : renommage & 0 & 0 & 1 & 0 & 0 & R3 \\
-mini : référence cassée & 0 & 0 & 1 & 1 & 0 & R7 \\
+mini : référence cassée & 0 & 0 & 1 & 1 & 0 & R3, R7 \\
 mini : fuite & 0 & 0 & 0 & 0 & 1 & R8 \\
 $M1_{secu} \rightarrow M1$ & 0 & 0 & 0 & 0 & 0 & R4 \\
 $M1_{secu} \rightarrow M1'$ & 2 & 0 & 0 & 0 & 0 & R1 \\
@@ -213,16 +245,103 @@ $M1 \rightarrow$ fuite & 0 & 0 & 0 & 0 & 5 & R8 \\
 \end{tabularx}
 \end{table}
 
-\subsection{Limites}
+\subsection{Fusion}
 
-Tout repose sur la stabilité des identifiants. Un élément supprimé puis recréé dans Capella change d'identifiant : l'outil y voit une suppression suivie d'un ajout et déclare orpheline une annotation qui aurait pu être reportée. Un appariement secondaire par type, nom et parent, proposé à l'expert plutôt qu'appliqué d'office, est une piste. L'outil ne suit pas encore les modèles répartis sur plusieurs fichiers (fragments Capella) et ne traite que deux niveaux, même si la règle de marquage s'étend naturellement à un espace de noms par niveau.
+Le tableau~\ref{tab:fusions} reprend douze fusions. Dans le cas $M1_{secu}$ et $M1''$, deux annotations et l'attribut confidentiel de \og Smoke Alert \fg{} sont réinjectés, et l'incident \og Alerte lumineuse falsifiée \fg{} part dans la liste des orphelins. Les quatre refus attendus ont bien lieu. Pour les huit fusions produites, la comparaison du résultat avec $B$ ne trouve aucune différence de niveau $n$.
+
+\begin{table}[t]
+\centering
+\caption{Résultats des douze fusions. Colonnes : annotations réinjectées (F2), attributs reposés (F3), orphelins (F4), éléments à analyser (F5).}
+\label{tab:fusions}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}Xrrrr@{}}
+\toprule
+Fusion & F2 & F3 & F4 & F5 \\
+\midrule
+mini : aucune évolution & 2 & 1 & 0 & 0 \\
+mini : ajout échange + donnée & 2 & 1 & 0 & 2 \\
+mini : scénario supprimé & 1 & 1 & 1 & 0 \\
+mini : donnée confidentielle supprimée & 2 & 0 & 1 & 0 \\
+mini : référence cassée & \multicolumn{4}{r@{}}{refusée (R7)} \\
+mini : fuite & \multicolumn{4}{r@{}}{refusée (XSD, R8)} \\
+$M1_{secu}$ et $M1$ & 3 & 1 & 0 & 0 \\
+$M1_{secu}$ et $M1'$ & 3 & 1 & 0 & 2 \\
+$M1_{secu}$ et $M1''$ & 2 & 1 & 1 & 0 \\
+$M1_{secu}$ et renommages & 3 & 1 & 0 & 0 \\
+$M1_{secu}$ et mixte & \multicolumn{4}{r@{}}{refusée (R7)} \\
+$M1$ et fuite & \multicolumn{4}{r@{}}{refusée (XSD, R8)} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Évaluation systématique}
+\label{sec:eval}
+
+Les scénarios précédents ont été choisis à la main. Nous les avons complétés par deux campagnes automatiques sur SmokeDetector.
+
+La première cherche les fuites. Nous avons injecté une information \texttt{secu:} dans chacun des 452 éléments de $M1$, un fichier à la fois, sous trois formes : un attribut, un élément avec identifiant et un élément sans identifiant. R8 détecte les 1356 fuites. Le schéma de niveau $n$ seul n'en détecte que 3, celles posées sur la racine. Pour un fichier Capella, la protection contre les fuites repose donc sur R8, et le schéma sert surtout à contrôler la forme des annotations. Cette campagne nous a aussi fait corriger une erreur : notre première version de R8 ne voyait pas les éléments \texttt{secu:} sans identifiant, parce que le parseur ne les indexait pas.
+
+La seconde campagne supprime tour à tour chacun des 451 éléments de $M1$ situés sous la racine, avec son contenu. Huit suppressions touchent une annotation, directement ou par un élément parent, et l'outil les signale toutes, sans fausse alerte sur les 443 autres. La fusion aboutit 226 fois. À chaque fois, le résultat privé de ses informations \texttt{secu:} est identique à $B$, une fois les deux fichiers mis sous forme canonique. Les 225 autres fusions sont refusées par R7, car nos suppressions brutes laissent des références pendantes, que Capella aurait nettoyées.
+
+Pour les temps d'exécution, nous avons dupliqué le contenu de SmokeDetector en changeant les identifiants. Le tableau~\ref{tab:temps} montre une croissance à peu près linéaire : un modèle cent fois plus gros se fusionne en moins d'une seconde.
+
+\begin{table}[t]
+\centering
+\caption{Temps médian sur onze exécutions (Python 3.14, Apple M4). La taille est celle de $A$ ; la fusion comprend la comparaison et les validations XSD.}
+\label{tab:temps}
+\footnotesize
+\begin{tabular}{@{}rrr@{}}
+\toprule
+Éléments & Comparaison (ms) & Fusion (ms) \\
+\midrule
+456 & 4 & 7 \\
+2\,276 & 24 & 41 \\
+4\,551 & 51 & 83 \\
+22\,751 & 250 & 432 \\
+45\,501 & 550 & 864 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Discussion et limites}
+
+Le tableau~\ref{tab:criteres} revient sur les critères annoncés en introduction. Deux ne sont que partiellement remplis, et la protection des fichiers stockés n'est pas traitée : l'outil vérifie ce que contient un fichier, il ne contrôle pas qui peut l'ouvrir.
+
+\begin{table}[t]
+\centering
+\caption{Position de l'outil par rapport aux critères d'évaluation du sujet.}
+\label{tab:criteres}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}p{33mm} l X@{}}
+\toprule
+Critère & Rempli & Justification \\
+\midrule
+Intégrité, cohérence & oui & R5 à R7, et fusion qui ne modifie pas le niveau $n$ \\
+Confidentialité, absence de fuite & oui & R8 sur le contenu \texttt{secu:} (voir la limite sur les textes libres) \\
+Stockage confidentiel & non & laissé au contrôle d'accès des enclaves \\
+Pas d'étiquetage manuel & oui & niveau déduit de l'espace de noms \\
+Cycle itératif & oui & fusion d'une itération à l'autre \\
+Généricité & en partie & deux niveaux ; même code pour Capella et le mini-modèle \\
+Intégration aux outils & en partie & lit les fichiers Capella, mais pas d'extension dans l'outil \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Tout repose sur la stabilité des identifiants. Un élément supprimé puis recréé dans Capella change d'identifiant : l'outil y voit une suppression suivie d'un ajout et déclare orpheline une annotation qui aurait pu être reportée. Un appariement secondaire par type, nom et parent, proposé à l'expert plutôt qu'appliqué d'office, est une piste.
+
+R8 ne reconnaît que les informations marquées \texttt{secu:}. Un ingénieur qui recopie le nom d'un incident dans la description d'une fonction crée une fuite que l'outil ne peut pas voir.
+
+Nous n'avons pas rouvert les fichiers fusionnés dans Capella, qui ne connaît pas l'espace de noms \texttt{secu:} et pourrait refuser de les charger sans une extension adaptée. Enfin, l'outil ne suit pas les modèles répartis sur plusieurs fichiers, et notre évaluation porte sur un seul modèle réel.
 
 % =====================================================================
 \section{Conclusion}
 \label{sec:conclusion}
 
-% TODO (phase 7) : à réécrire quand la fusion et la validation XSD seront terminées.
-Nous avons proposé une manière de comparer deux itérations d'un modèle Capella réparties sur deux enclaves de confidentialité. Le marquage par espace de noms évite l'étiquetage manuel, et huit règles distinguent les évolutions normales du niveau $n$, les annotations de sécurité devenues orphelines et les fuites vers le niveau inférieur. Le démonstrateur passe les quatorze scénarios de test. Les prochaines étapes sont la validation des fichiers par des schémas XSD propres à chaque niveau et la fusion automatique, qui produira la version enrichie de l'itération suivante.
+Nous cherchions à reporter les évolutions d'un modèle Capella vers une enclave plus confidentielle sans perdre les annotations de sécurité, et à repérer les incohérences entre deux itérations. L'outil répond aux deux questions. La fusion reporte les évolutions du niveau $n$ et replace les annotations encore valides. Les règles de comparaison isolent celles qui ne le sont plus, ainsi que les fuites vers le niveau inférieur. Le marquage par espace de noms dispense d'étiqueter les éléments à la main.
+
+L'évaluation a montré qu'un schéma XSD partiel ne suffit pas à empêcher les fuites dans un fichier Capella : presque toutes celles que nous avons injectées n'ont été vues que par le parcours complet du fichier.
+
+La suite la plus utile serait une extension Capella qui déclare les concepts de sécurité, pour que l'expert ouvre et modifie le modèle fusionné dans son outil habituel. Il faudrait aussi essayer l'approche sur d'autres modèles et avec plus de deux niveaux, en donnant un espace de noms à chacun.
 
 \bibliographystyle{splncs04}
 \bibliography{refs}
